@@ -100,7 +100,7 @@ void LibraryTest::selectRuntimeAndLaunchScenario()
     }
     auto *addons = window.findChild<QListWidget *>("addonList");
     QVERIFY(addons);
-    QCOMPARE(addons->count(), 2);
+    QCOMPARE(addons->count(), 3);
     QCOMPARE(addons->item(1)->text(), QString("Gemini VIII"));
     addons->setCurrentRow(1);
     auto *gemini = window.findChild<QPushButton *>("installGemini");
@@ -110,6 +110,17 @@ void LibraryTest::selectRuntimeAndLaunchScenario()
         box->setCurrentIndex(i);
         QVERIFY(!docking->isVisible());
         QVERIFY(gemini->text().contains("OpenGL runtime"));
+    }
+    QCOMPARE(addons->item(2)->text(), QString("Project Mercury X"));
+    addons->setCurrentRow(2);
+    auto *mercury = window.findChild<QPushButton *>("installMercury");
+    auto *friendship = window.findChild<QPushButton *>("launchMercury");
+    QVERIFY(mercury && friendship);
+    for (int i = 0; i < 3; ++i) {
+        box->setCurrentIndex(i);
+        QVERIFY(!friendship->isVisible());
+        QVERIFY(mercury->text().contains("OpenGL runtime"));
+        QCOMPARE(box->count(), 3);
     }
     addons->setCurrentRow(0);
     QVERIFY(!install->isEnabled());

@@ -1,4 +1,4 @@
-"""Install Gemini VIII from the checksum-pinned Linux OpenGL player release."""
+"""Install optional mission files or stage a verified Linux OpenGL player package."""
 import argparse
 from contextlib import contextmanager
 import fcntl
@@ -20,7 +20,6 @@ URL = "https://github.com/dcajacob/gemini4orbiter/releases/download/gemini-viii-
 ARCHIVE_HASH = "dfbe03b50f27885f2f24299abbbb52480d56bf21ee16ae18ba8c23da27663c2b"
 PARTS = (("d8793e999b91252b0c4b52e8b679bf354f2a9829495e79f8756e6226d0d83ab9", 1887436800),
          ("dfbe9cf3ed6e2d62d1082ad5983405c11f8fa95d6d7540f27d05f12511ed6145", 1820784605))
-BASE_ENTRY = rb"DIR Earth\BaseGemini CONTEXT Gemini"
 
 
 def digest(path):
@@ -120,33 +119,79 @@ def extract(package, stage, wanted=None):
     return stage / BUNDLE
 
 
-def verify_engine(engine, hashes):
+def stage_mercury(package, stage, manifest, wanted):
+    if package is None or not package.is_dir():
+        raise ValueError("Choose the qualified native Project Mercury X package folder.")
+    package = package.resolve(strict=True)
+    verify_engine(package / "engine", manifest["engine"], manifest["name"])
+    source = stage / "Mercury"
+    if wanted is None:
+        # Only these release trees participate in setup. Personal saves, logs and
+        # qualification evidence are outside the player package fingerprint.
+        names = ["Keymap.cfg", "Orbiter.cfg", "launch-orbiter", "orbiter-profile.json", "README-MERCURY.md"]
+        for name in ("engine", "resources", "licenses", "celestial-data", "planet-archives"):
+            folder = local(package, name)
+            if not folder.is_dir() or folder in stage.resolve().parents:
+                raise ValueError(f"Invalid Mercury package directory: {folder}")
+            for path in folder.rglob("*"):
+                if path.is_symlink() or not (path.is_dir() or path.is_file()):
+                    raise ValueError(f"Unexpected Mercury package entry: {path}")
+                if path.is_file():
+                    names.append(path.relative_to(package).as_posix())
+    else:
+        names = wanted
+    print("Checking and copying Project Mercury X files…", flush=True)
+    tree = hashlib.sha256()
+    for name in sorted(names):
+        original = local(package, name)
+        if not original.is_file():
+            raise ValueError(f"Missing Mercury package file: {name}")
+        dest = source / name
+        dest.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(original, dest)
+        executable = bool(original.stat().st_mode & 0o111)
+        dest.chmod(0o755 if executable else 0o644)
+        if wanted is None:
+            tree.update(name.encode() + b"\0" + bytes([executable]) + bytes.fromhex(digest(dest)))
+    if wanted is None and tree.hexdigest() != manifest["directorySha256"]:
+        raise ValueError("This folder differs from the qualified native Mercury player package.")
+    return source
+
+
+def stage_release(manifest, package, stage, wanted=None):
+    if "directorySha256" in manifest:
+        return stage_mercury(package, stage, manifest, wanted)
+    return extract(package, stage, wanted)
+
+
+def verify_engine(engine, hashes, title):
     for name, checksum in hashes.items():
         path = local(engine, name)
         if not path.is_file() or digest(path) != checksum:
-            raise ValueError(f"This Gemini package requires the matching OpenGL engine ({name}).")
+            raise ValueError(f"{title} requires the matching OpenGL engine ({name}).")
 
 
-def configure_earth(data):
+def configure_earth(data, entry):
     lines = data.splitlines(keepends=True)
     for start, line in enumerate(lines):
         if line.strip().upper() != b"BEGIN_SURFBASE":
             continue
         for end in range(start + 1, len(lines)):
             if lines[end].strip().upper() == b"END_SURFBASE":
-                if not any(entry.strip().lower().split() == BASE_ENTRY.lower().split()
-                           for entry in lines[start + 1:end]):
+                if not any(existing.strip().lower().split() == entry.lower().split()
+                           for existing in lines[start + 1:end]):
                     newline = b"\r\n" if line.endswith(b"\r\n") else b"\n"
-                    lines.insert(start + 1, BASE_ENTRY + newline)
+                    lines.insert(start + 1, entry + newline)
                 return b"".join(lines)
-    raise ValueError("The installed Earth.cfg has no BEGIN_SURFBASE section for the Gemini launch sites.")
+    raise ValueError("The installed Earth.cfg has no BEGIN_SURFBASE section for the mission launch sites.")
 
 
 def install(root, layout, manifest, package):
     files = manifest["files"]
+    entry = manifest["baseEntry"].encode("ascii")
     engine, assets = ("engine", "resources") if layout == "bundle" else ("runtime", "assets")
     with locked(root):
-        verify_engine(root / engine, manifest["engine"])
+        verify_engine(root / engine, manifest["engine"], manifest["name"])
         missing = {}
         for rel, checksum in files.items():
             parts = Path(rel).parts
@@ -157,21 +202,21 @@ def install(root, layout, manifest, package):
             elif not dest.is_file() or digest(dest) != checksum:
                 raise ValueError(f"Existing file differs: {dest}")
         earth = local(root, Path(assets, "Config/Earth.cfg"))
-        configure_earth(earth.read_bytes())
-        with tempfile.TemporaryDirectory(prefix=".gemini-", dir=root) as work:
+        configure_earth(earth.read_bytes(), entry)
+        with tempfile.TemporaryDirectory(prefix=".orbiter-addon-", dir=root) as work:
             stage = Path(work)
             if missing:
-                source = extract(package, stage, missing)
+                source = stage_release(manifest, package, stage, missing)
                 for rel in missing:
                     if digest(source / rel) != files[rel]:
-                        raise ValueError(f"Gemini payload differs: {rel}")
+                        raise ValueError(f"Add-on payload differs: {rel}")
                 for rel, dest in missing.items():
                     local(root, dest.relative_to(root))
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     os.link(source / rel, dest)
             local(root, earth.relative_to(root))
             before = earth.read_bytes()
-            after = configure_earth(before)
+            after = configure_earth(before, entry)
             if before != after:
                 update = stage / "Earth.cfg"
                 update.write_bytes(after)
@@ -184,9 +229,9 @@ def setup(root, manifest, package):
     with locked(root.parent):
         if os.path.lexists(root):
             raise ValueError(f"Destination already exists: {root}. Select its profile in Setup or choose another installation.")
-        with tempfile.TemporaryDirectory(prefix=".gemini-", dir=root.parent) as work:
-            source = extract(package, Path(work))
-            verify_engine(source / "engine", manifest["engine"])
+        with tempfile.TemporaryDirectory(prefix=".orbiter-addon-", dir=root.parent) as work:
+            source = stage_release(manifest, package, Path(work))
+            verify_engine(source / "engine", manifest["engine"], manifest["name"])
             # Preserve the release's bundled launcher and its original profile.
             # Register the scenario-capable engine in the unified OpenGL family.
             profile = json.loads((source / "orbiter-profile.json").read_text())
@@ -203,16 +248,18 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("package", nargs="?", type=Path)
     args = parser.parse_args()
+    title = "Add-on installer"
     try:
         if sys.version_info < (3, 11):
-            raise ValueError("Install Python 3.11 or later to install Gemini VIII.")
+            raise ValueError("Install Python 3.11 or later to install this add-on.")
         manifest = json.load(sys.stdin)
+        title = manifest["name"]
         if args.operation == "setup":
             setup(args.root.absolute(), manifest, args.package)
         else:
             install(args.root.resolve(strict=True), args.operation, manifest, args.package)
     except (OSError, ValueError, KeyError, tarfile.TarError) as exc:
-        parser.exit(1, f"Gemini VIII: {exc}\n")
+        parser.exit(1, f"{title}: {exc}\n")
 
 
 if __name__ == "__main__":
