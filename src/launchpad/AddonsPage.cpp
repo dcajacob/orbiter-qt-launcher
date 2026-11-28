@@ -102,7 +102,21 @@ const MissionRelease *selectedRelease(int row)
         {"Config/Vessels/tesla_roadster/f9h.cfg", "Config/Vessels/tesla_roadster/tesla_roadster.cfg",
          "Meshes/tesla_roadster/tesla_roadster.msh", "Meshes/tesla_roadster/roadster_adaptor.msh"}
     };
-    static const QList<const MissionRelease *> missions{nullptr, &gemini, &mercury, &dragon, &falcon9, &heavy};
+    static const MissionRelease starship{
+        QObject::tr("Starship"), QObject::tr("Fly Flight Test 1 from Boca Chica. Press V to start the ascent autopilot."),
+        "SpaceX Showcase/Starship - Boca Chica.scn", QObject::tr("Launch Starship — Boca Chica"),
+        {"Vessel/spacex_starship/starship.so", "Vessel/spacex_starship/booster.so", "Vessel/spacex_starship/bc_tower.so",
+         "Vessel/spacex_starship/bc_pad.so", "Vessel/spacex_starship/landingpad.so"},
+        "addons/starshipPackage", {"Starship-linux-opengl-x86_64", "Orbiter-SpaceX"}, "opengl-starship-20261127",
+        QObject::tr("Install Starship with OpenGL runtime"), "installStarship", "launchStarship",
+        readSpaceXCatalog("starship_release.json"), true, true,
+        {"Config/Earth/Base/BocaChica.cfg", "Config/Earth/Base/BocaChica_LZ2.cfg",
+         "Config/Vessels/spacex_starship/spacex_starship.cfg", "Config/Vessels/spacex_starship/bc_tower.cfg",
+         "Config/Vessels/spacex_starship/bc_pad.cfg", "Config/Vessels/spacex_starship/landingpad.cfg",
+         "Meshes/spacex_starship/ss_upper.msh", "Meshes/spacex_starship/ss_booster.msh",
+         "Meshes/spacex_starship/bc_tower.msh", "Meshes/spacex_starship/bc_pad.msh"}
+    };
+    static const QList<const MissionRelease *> missions{nullptr, &gemini, &mercury, &dragon, &falcon9, &heavy, &starship};
     return missions.value(row);
 }
 

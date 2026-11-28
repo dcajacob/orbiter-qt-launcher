@@ -60,7 +60,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         FILES "${resources}/launch_linux.py" "${resources}/install_nassp.py"
               "${resources}/install_bundle.py" "${resources}/gemini_release.json" "${resources}/mercury_release.json"
               "${resources}/spacex_player.json" "${resources}/crew_dragon_release.json" "${resources}/falcon9_release.json"
-              "${resources}/falcon_heavy_release.json")
+              "${resources}/falcon_heavy_release.json" "${resources}/starship_release.json")
 endif()
 
 qt_add_resources(launchpad "banner" PREFIX "/launchpad" BASE "${resources}"
@@ -103,6 +103,7 @@ if(BUILD_TESTING)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(Python3 3.12 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
+            add_test(NAME starship-catalog COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_starship.py")
             add_test(NAME falcon-catalogs COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_falcon_catalogs.py")
             add_test(NAME crew-dragon-installer COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_crew_dragon.py")
             add_test(NAME mercury-installer COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mercury.py")

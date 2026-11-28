@@ -64,6 +64,14 @@ The standalone install includes seven verified checkpoints, a showcase flight, a
 
 **Verify or repair Falcon Heavy** restores missing package files and preserves personal flights and settings.
 
+## Add Starship and fly from Boca Chica
+
+1. Select a runtime and open **Add-ons → Starship**. Launchpad looks in the local add-on cache and in `~/Games/Orbiter-SpaceX` for the matching Ubuntu 26.04 x86-64 OpenGL package. If your SpaceX installation lives elsewhere, click **Choose package folder…** and select the folder containing `orbiter-profile.json`. [SpaceX Linux installer v2026.11.27.2](https://github.com/dcajacob/orbiter-spacex-linux-installer/releases/tag/v2026.11.27.2)
+2. Click **Install Starship** to add the vessels, pad, tower and Boca Chica terrain to the selected compatible runtime. With another engine, click **Install Starship with OpenGL runtime** to create and select a separate installation. Falcon 9, Falcon Heavy and Crew Dragon are optional.
+3. Click **Launch Starship — Boca Chica** to open Flight Test 1 with Starship on the tower. Press **V** to start the ascent autopilot. For the hop touchdown, booster recovery or tanker docking, open **Scenarios → SpaceX Verified Flights → Starship**.
+
+**Verify or repair Starship** checks the installed files and restores missing ones from the package folder. Your personal flights and settings are preserved.
+
 ## Build and install
 
 Use CMake 3.19 or newer, a C++17 compiler and Qt 6.4 or newer with Widgets. The tests also use Qt Test. On Linux, install a C compiler and the Wayland and X11 development dependencies for GLFW. CMake downloads the pinned GLFW source for joystick support. For an offline build, pass `-DORBITER_GLFW_ARCHIVE=/path/to/glfw.tar.gz` at configure time. Installed Linux profiles can use Python 3 to prepare personal settings and saves.
