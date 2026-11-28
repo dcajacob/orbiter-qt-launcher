@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QPushButton>
 #include <QSettings>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTreeWidget>
@@ -83,6 +84,21 @@ void LibraryTest::selectRuntimeAndLaunchScenario()
     auto *tree = window.findChild<QTreeWidget *>("scenarioTree");
     auto *launch = window.findChild<QPushButton *>("launchButton");
     QVERIFY(box && tree && launch);
+    auto *tabs = window.findChild<QTabWidget *>("launchpadTabs");
+    auto *install = window.findChild<QPushButton *>("installNassp");
+    auto *apollo = window.findChild<QPushButton *>("launchApollo");
+    QVERIFY(tabs && install && apollo);
+    QCOMPARE(tabs->tabText(1), QString("Add-ons"));
+    tabs->setCurrentIndex(1);
+    for (int i = 0; i < 3; ++i) {
+        box->setCurrentIndex(i);
+        QVERIFY(box->isVisible());
+        QVERIFY(!install->isEnabled()); // An OpenGL label alone is insufficient.
+        QVERIFY(!apollo->isVisible());
+        QVERIFY(!launch->isVisible());
+    }
+    box->setCurrentIndex(0);
+    tabs->setCurrentIndex(0);
     QCOMPARE(box->count(), 3);
     QCOMPARE(box->currentData().toString(), profiles.first());
     for (int i = 0; i < 3; ++i) {
