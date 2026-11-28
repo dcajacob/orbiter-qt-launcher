@@ -34,6 +34,7 @@ struct MissionRelease {
     QString launchButton;
     QByteArray catalog;
     bool folderPackage;
+    bool installsPlanetTiles = false;
 };
 
 namespace {
@@ -59,6 +60,15 @@ const MissionRelease *selectedRelease(int row)
         {"ProjectMercuryX-native-linux-opengl-x86_64"}, "opengl-mercury-20261121", QObject::tr("Install Mercury with OpenGL runtime"), "installMercury", "launchMercury",
         readCatalog("mercury_release.json"), true
     };
+    static const MissionRelease dragon{
+        QObject::tr("Crew Dragon"), QObject::tr("Fly Demo-2 at the International Space Station or choose an Inspiration4, recovery, or Polaris checkpoint."),
+        "SpaceX Verified Flights/Crew Dragon/03 DM2 docked to ISS.scn", QObject::tr("Launch Demo-2 — Docked at ISS"),
+        {"Vessel/DM2/dm2_capsule.so", "Vessel/GoSearcher/go_searcher.so", "Plugin/CrewDragonMFD.so"}, "addons/crewDragonPackage",
+        {"CrewDragon-linux-opengl-x86_64", "Orbiter-SpaceX"}, "opengl-crew-dragon-20261127",
+        QObject::tr("Install Crew Dragon with OpenGL runtime"), "installCrewDragon", "launchCrewDragon",
+        readCatalog("crew_dragon_release.json"), true, true
+    };
+    if (row == 3) return &dragon;
     if (row == 1) return &gemini;
     if (row == 2) return &mercury;
     return nullptr;
@@ -114,6 +124,7 @@ QString releaseRoot(const SimulatorProfile &profile, const MissionRelease &relea
     if ((!bundle && engine.dirName() != "runtime")
         || (exe.fileName() != "orbiter-production" && !(bundle && exe.fileName() == "run-orbiter"))
         || profile.assets != dir.filePath(bundle ? "resources" : "assets")
+        || (release.installsPlanetTiles && profile.planets != dir.filePath(bundle ? "planet-archives" : "planets"))
         || profile.modules != engine.filePath("NativeModules"))
         return {};
     const auto hashes = QJsonDocument::fromJson(release.catalog).object().value("engine").toObject();
@@ -143,6 +154,7 @@ QString findPackage(const QString &root, const QString &key, const QStringList &
     if (!root.isEmpty())
         dirs << root << QFileInfo(root).absolutePath();
     dirs << QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    if (folder) dirs << QDir::home().filePath("Games");
     for (const auto &dir : dirs) {
         for (const auto &name : names) {
             const auto path = QDir(dir).filePath(name);
@@ -163,6 +175,7 @@ AddonsPage::AddonsPage(QWidget *parent) : QWidget(parent)
     list->addItem(tr("Project Apollo (NASSP)"));
     list->addItem(selectedRelease(1)->title);
     list->addItem(selectedRelease(2)->title);
+    list->addItem(selectedRelease(3)->title);
     list->setCurrentRow(0);
     layout->addWidget(list, 1);
     auto *detail = new QVBoxLayout;
@@ -269,7 +282,7 @@ void AddonsPage::setRuntime(const SimulatorProfile &profile)
         message->setText(release ? tr("%1 is available in this installation.").arg(release->title) : tr("Apollo 11 is available in this installation."));
     else if (release && supportsLinuxRelease() && package.isEmpty()
              && !(root.isEmpty() && QFileInfo::exists(QDir(newRuntime).filePath("Launchpad profile.json"))))
-        message->setText(release->folderPackage ? tr("Choose the qualified native Mercury package folder to install.")
+        message->setText(release->folderPackage ? tr("Choose the qualified native %1 package folder to install.").arg(release->title)
                          : tr("Install downloads the 3.7 GB Gemini VIII release. You can also choose a downloaded archive or its first part."));
     else if (!release && !root.isEmpty() && package.isEmpty())
         message->setText(tr("Choose the NASSP 9 preview package (%1) to install.").arg(packageName));
@@ -308,7 +321,7 @@ void AddonsPage::choosePackage()
 {
     const auto start = package.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) : package;
     const auto path = release && release->folderPackage
-        ? QFileDialog::getExistingDirectory(this, tr("Choose the native Mercury package folder"), start)
+        ? QFileDialog::getExistingDirectory(this, tr("Choose the native %1 package folder").arg(release->title), start)
         : QFileDialog::getOpenFileName(this, release ? tr("Choose Gemini VIII release") : tr("Choose NASSP 9 package"),
               start, release ? tr("Gemini release (*.tar.zst *.tar.zst.part01)") : tr("NASSP installer (*.pyz)"));
     if (!path.isEmpty()) {
