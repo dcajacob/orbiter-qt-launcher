@@ -44,6 +44,17 @@ QByteArray readCatalog(const QString &name)
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
 }
 
+QByteArray readSpaceXCatalog(const QString &mission)
+{
+    auto catalog = QJsonDocument::fromJson(readCatalog("spacex_player.json")).object();
+    const auto payload = QJsonDocument::fromJson(readCatalog(mission)).object();
+    if (catalog.isEmpty() || payload.isEmpty())
+        return {};
+    for (auto it = payload.begin(); it != payload.end(); ++it)
+        catalog.insert(it.key(), it.value());
+    return QJsonDocument(catalog).toJson(QJsonDocument::Compact);
+}
+
 const MissionRelease *selectedRelease(int row)
 {
     static const MissionRelease gemini{
@@ -66,8 +77,18 @@ const MissionRelease *selectedRelease(int row)
         {"Vessel/DM2/dm2_capsule.so", "Vessel/GoSearcher/go_searcher.so", "Plugin/CrewDragonMFD.so"}, "addons/crewDragonPackage",
         {"CrewDragon-linux-opengl-x86_64", "Orbiter-SpaceX"}, "opengl-crew-dragon-20261127",
         QObject::tr("Install Crew Dragon with OpenGL runtime"), "installCrewDragon", "launchCrewDragon",
-        readCatalog("crew_dragon_release.json"), true, true
+        readSpaceXCatalog("crew_dragon_release.json"), true, true
     };
+    static const MissionRelease falcon9{
+        QObject::tr("Falcon 9"), QObject::tr("Resume the OG2 mission in parking orbit and press J once to deploy each satellite."),
+        "SpaceX Verified Flights/Falcon 9/02 OG2 parking orbit.scn", QObject::tr("Launch Falcon 9 — OG2 parking orbit"),
+        {"Vessel/Falcon9R_V12/f9_v12.so", "Vessel/Falcon9R_V12/og2.so", "Vessel/Falcon9R_V12/f9_v12_stg1.so",
+         "Vessel/Falcon9R_V12/landpad.so", "Vessel/Falcon9R_V12/slc40r.so", "Vessel/Falcon9R_V12/f9_v12_fair_nopara.so"},
+        "addons/falcon9Package", {"Falcon9-linux-opengl-x86_64", "Orbiter-SpaceX"}, "opengl-falcon9-20261127",
+        QObject::tr("Install Falcon 9 with OpenGL runtime"), "installFalcon9", "launchFalcon9",
+        readSpaceXCatalog("falcon9_release.json"), true, true
+    };
+    if (row == 4) return &falcon9;
     if (row == 3) return &dragon;
     if (row == 1) return &gemini;
     if (row == 2) return &mercury;
@@ -173,9 +194,8 @@ AddonsPage::AddonsPage(QWidget *parent) : QWidget(parent)
     list->setObjectName("addonList");
     list->setAccessibleName(tr("Available add-ons"));
     list->addItem(tr("Project Apollo (NASSP)"));
-    list->addItem(selectedRelease(1)->title);
-    list->addItem(selectedRelease(2)->title);
-    list->addItem(selectedRelease(3)->title);
+    for (int row = 1; const auto *mission = selectedRelease(row); ++row)
+        list->addItem(mission->title);
     list->setCurrentRow(0);
     layout->addWidget(list, 1);
     auto *detail = new QVBoxLayout;

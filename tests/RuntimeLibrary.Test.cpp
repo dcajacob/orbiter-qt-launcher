@@ -100,7 +100,7 @@ void LibraryTest::selectRuntimeAndLaunchScenario()
     }
     auto *addons = window.findChild<QListWidget *>("addonList");
     QVERIFY(addons);
-    QCOMPARE(addons->count(), 4);
+    QCOMPARE(addons->count(), 5);
     QCOMPARE(addons->item(1)->text(), QString("Gemini VIII"));
     addons->setCurrentRow(1);
     auto *gemini = window.findChild<QPushButton *>("installGemini");
@@ -131,6 +131,18 @@ void LibraryTest::selectRuntimeAndLaunchScenario()
         box->setCurrentIndex(i);
         QVERIFY(!demo2->isVisible());
         QVERIFY(dragon->text().contains("OpenGL runtime"));
+        QCOMPARE(box->count(), 3);
+    }
+    QCOMPARE(addons->item(4)->text(), QString("Falcon 9"));
+    addons->setCurrentRow(4);
+    auto *falcon = window.findChild<QPushButton *>("installFalcon9");
+    auto *og2 = window.findChild<QPushButton *>("launchFalcon9");
+    QVERIFY(falcon && og2);
+    QCOMPARE(og2->text(), QString("Launch Falcon 9 — OG2 parking orbit"));
+    for (int i = 0; i < box->count(); ++i) {
+        box->setCurrentIndex(i);
+        QVERIFY(!og2->isVisible());
+        QVERIFY(falcon->text().contains("OpenGL runtime"));
         QCOMPARE(box->count(), 3);
     }
     addons->setCurrentRow(0);
