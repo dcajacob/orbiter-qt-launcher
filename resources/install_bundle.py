@@ -119,48 +119,64 @@ def extract(package, stage, wanted=None):
     return stage / BUNDLE
 
 
-def stage_mercury(package, stage, manifest, wanted):
+def stage_directory(package, stage, manifest, wanted):
+    title = manifest["name"]
     if package is None or not package.is_dir():
-        raise ValueError("Choose the qualified native Project Mercury X package folder.")
+        raise ValueError(f"Choose the qualified native {title} package folder.")
     package = package.resolve(strict=True)
-    verify_engine(package / "engine", manifest["engine"], manifest["name"])
-    source = stage / "Mercury"
-    if wanted is None:
+    verify_engine(package / "engine", manifest["engine"], title)
+    source = stage / "player"
+    player = manifest.get("playerFiles")
+    if wanted is not None:
+        names = wanted
+    elif player is not None:
+        # A complete SpaceX profile also contains independent vehicle add-ons.
+        # Copy only the pinned host files and this mission's own payload.
+        names = {str(Path(folder) / filename) for folder, filenames in player.items() for filename in filenames}
+        names.update(manifest["files"])
+    else:
         # Only these release trees participate in setup. Personal saves, logs and
         # qualification evidence are outside the player package fingerprint.
         names = ["Keymap.cfg", "Orbiter.cfg", "launch-orbiter", "orbiter-profile.json", "README-MERCURY.md"]
         for name in ("engine", "resources", "licenses", "celestial-data", "planet-archives"):
             folder = local(package, name)
             if not folder.is_dir() or folder in stage.resolve().parents:
-                raise ValueError(f"Invalid Mercury package directory: {folder}")
+                raise ValueError(f"Invalid {title} package directory: {folder}")
             for path in folder.rglob("*"):
                 if path.is_symlink() or not (path.is_dir() or path.is_file()):
-                    raise ValueError(f"Unexpected Mercury package entry: {path}")
+                    raise ValueError(f"Unexpected {title} package entry: {path}")
                 if path.is_file():
                     names.append(path.relative_to(package).as_posix())
-    else:
-        names = wanted
-    print("Checking and copying Project Mercury X files…", flush=True)
+    print(f"Checking and copying {title} files…", flush=True)
     tree = hashlib.sha256()
     for name in sorted(names):
         original = local(package, name)
         if not original.is_file():
-            raise ValueError(f"Missing Mercury package file: {name}")
+            raise ValueError(f"Missing {title} package file: {name}")
         dest = source / name
         dest.parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(original, dest)
         executable = bool(original.stat().st_mode & 0o111)
         dest.chmod(0o755 if executable else 0o644)
         if wanted is None:
-            tree.update(name.encode() + b"\0" + bytes([executable]) + bytes.fromhex(digest(dest)))
-    if wanted is None and tree.hexdigest() != manifest["directorySha256"]:
-        raise ValueError("This folder differs from the qualified native Mercury player package.")
+            checksum = digest(dest)
+            if player is not None and name in manifest["files"]:
+                if checksum != manifest["files"][name]:
+                    raise ValueError(f"Add-on payload differs: {name}")
+            else:
+                tree.update(name.encode() + b"\0" + bytes([executable]) + bytes.fromhex(checksum))
+    if wanted is None:
+        if tree.hexdigest() != manifest["directorySha256"]:
+            raise ValueError(f"This folder differs from the qualified native {title} player package.")
+        if player is not None:
+            (source / "Orbiter.cfg").write_text(manifest["initialConfig"])
+
     return source
 
 
 def stage_release(manifest, package, stage, wanted=None):
     if "directorySha256" in manifest:
-        return stage_mercury(package, stage, manifest, wanted)
+        return stage_directory(package, stage, manifest, wanted)
     return extract(package, stage, wanted)
 
 
@@ -190,12 +206,13 @@ def install(root, layout, manifest, package):
     files = manifest["files"]
     entry = manifest["baseEntry"].encode("ascii")
     engine, assets = ("engine", "resources") if layout == "bundle" else ("runtime", "assets")
+    destinations = {"engine": engine, "resources": assets, "planet-archives": "planet-archives" if layout == "bundle" else "planets"}
     with locked(root):
         verify_engine(root / engine, manifest["engine"], manifest["name"])
         missing = {}
         for rel, checksum in files.items():
             parts = Path(rel).parts
-            prefix = {"engine": engine, "resources": assets}.get(parts[0], parts[0])
+            prefix = destinations.get(parts[0], parts[0])
             dest = local(root, Path(prefix, *parts[1:]))
             if not dest.exists():
                 missing[rel] = dest

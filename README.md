@@ -40,6 +40,14 @@ If Apollo is already present, **Verify or repair NASSP** checks the package and 
 2. Click **Install Project Mercury X** to add the spacecraft, launch sites and scenarios to the selected compatible engine. With another engine, click **Install Mercury with OpenGL runtime** to create and select a separate OpenGL installation. Launchpad checks the package and preserves existing flights and settings.
 3. Click **Launch Friendship 7** to start John Glenn’s Mercury-Atlas 6 scenario at Cape Canaveral. Open **Scenarios → Mercury - Native Linux Saves** for 15 checkpoints from ascent through splashdown. **Verify or repair Project Mercury X** restores missing add-on files from the package folder.
 
+## Add Crew Dragon and launch Demo-2 at the ISS
+
+1. Open **Add-ons → Crew Dragon**. Launchpad uses the native Ubuntu 26.04 x86-64 OpenGL player files. It checks the local add-on cache and `~/Games/Orbiter-SpaceX`. If your SpaceX installation lives elsewhere, click **Choose package folder…** and select the installed folder containing `orbiter-profile.json`, `engine`, and `resources`. The catalog matches the player built by the 2026.11.27.2 installer. [Download the matching SpaceX Linux installer](https://github.com/dcajacob/orbiter-spacex-linux-installer/releases/tag/v2026.11.27.2)
+2. Click **Install Crew Dragon** if the selected OpenGL engine is compatible. Otherwise click **Install Crew Dragon with OpenGL runtime**. This creates a separate OpenGL installation with the Dragon capsule, ISS, recovery vessels, Cape scenery, and CrewDragonMFD. An existing installation keeps its settings. You can enable **CrewDragonMFD** under **Flight settings… → Modules**.
+3. Click **Launch Demo-2 — Docked at ISS**. For Inspiration4, pad-abort recovery, splashdown, or Polaris EVA, open **Scenarios → SpaceX Verified Flights → Crew Dragon**.
+
+The standalone install includes seven verified checkpoints, a showcase flight, and 15 original scenarios. Five additional pad scenarios use Falcon 9 or Falcon Heavy and are available in the full SpaceX profile. **Verify or repair Crew Dragon** restores missing files from the local package.
+
 ## Build and install
 
 Use CMake 3.19 or newer, a C++17 compiler and Qt 6.4 or newer with Widgets. The tests also use Qt Test. On Linux, install a C compiler and the Wayland and X11 development dependencies for GLFW. CMake downloads the pinned GLFW source for joystick support. For an offline build, pass `-DORBITER_GLFW_ARCHIVE=/path/to/glfw.tar.gz` at configure time. Installed Linux profiles can use Python 3 to prepare personal settings and saves.

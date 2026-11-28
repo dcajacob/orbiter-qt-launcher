@@ -58,7 +58,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(launchpad PRIVATE glfw)
     qt_add_resources(launchpad "installer" PREFIX "/launchpad/install" BASE "${resources}"
         FILES "${resources}/launch_linux.py" "${resources}/install_nassp.py"
-              "${resources}/install_bundle.py" "${resources}/gemini_release.json" "${resources}/mercury_release.json")
+              "${resources}/install_bundle.py" "${resources}/gemini_release.json" "${resources}/mercury_release.json"
+              "${resources}/crew_dragon_release.json")
 endif()
 
 qt_add_resources(launchpad "banner" PREFIX "/launchpad" BASE "${resources}"
@@ -101,6 +102,7 @@ if(BUILD_TESTING)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(Python3 3.12 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
+            add_test(NAME crew-dragon-installer COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_crew_dragon.py")
             add_test(NAME mercury-installer COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_mercury.py")
             add_test(NAME gemini-installer COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_gemini.py")
             add_test(NAME nassp-installer COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nassp.py")
