@@ -384,6 +384,10 @@ Launchpad::Launchpad(const QString &profilePath, const QStringList &locations, b
         tabs->setTabEnabled(0, !busy);
         showSelection();
     });
+    connect(addons, &AddonsPage::runtimeRequested, this, [this](const QString &path) {
+        rememberLocation(path);
+        refreshRuntimes(path, true);
+    });
     connect(addons, &AddonsPage::installed, this, [this] {
         activateRuntime(); // Reload the installer's updated profile and scenario tree.
     });
@@ -395,7 +399,7 @@ Launchpad::Launchpad(const QString &profilePath, const QStringList &locations, b
         if (item && item->data(0, ScenarioRole).toString() == path)
             launchScenario();
         else
-            status->setText(tr("The Apollo scenario could not be found in this installation."));
+            status->setText(tr("The add-on scenario could not be found in this installation."));
     });
 
     connect(search, &QLineEdit::textChanged, this, &Launchpad::filterScenarios);

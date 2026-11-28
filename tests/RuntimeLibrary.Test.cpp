@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QListWidget>
 #include <QPushButton>
 #include <QSettings>
 #include <QTabWidget>
@@ -97,6 +98,22 @@ void LibraryTest::selectRuntimeAndLaunchScenario()
         QVERIFY(!apollo->isVisible());
         QVERIFY(!launch->isVisible());
     }
+    auto *addons = window.findChild<QListWidget *>("addonList");
+    QVERIFY(addons);
+    QCOMPARE(addons->count(), 2);
+    QCOMPARE(addons->item(1)->text(), QString("Gemini VIII"));
+    addons->setCurrentRow(1);
+    auto *gemini = window.findChild<QPushButton *>("installGemini");
+    auto *docking = window.findChild<QPushButton *>("launchGemini");
+    QVERIFY(gemini && docking);
+    for (int i = 0; i < 3; ++i) {
+        box->setCurrentIndex(i);
+        QVERIFY(!docking->isVisible());
+        QVERIFY(gemini->text().contains("OpenGL runtime"));
+    }
+    addons->setCurrentRow(0);
+    QVERIFY(!install->isEnabled());
+    QVERIFY(!apollo->isVisible());
     box->setCurrentIndex(0);
     tabs->setCurrentIndex(0);
     QCOMPARE(box->count(), 3);

@@ -1,9 +1,10 @@
 #pragma once
 
+#include "SimulatorProfile.h"
 #include <QProcess>
 #include <QWidget>
 
-struct SimulatorProfile;
+class QListWidget;
 class QLabel;
 class QPushButton;
 class QProgressBar;
@@ -18,15 +19,25 @@ public:
 signals:
     void busyChanged(bool busy);
     void installed();
+    void runtimeRequested(const QString &profile);
     void launchRequested(const QString &scenario);
 
 private:
     void updateActions();
     void choosePackage();
     void installPackage();
+    bool isGemini() const;
+    QString packageSetting() const;
 
     QProcess installer;
+    SimulatorProfile runtime;
+    QListWidget *list;
+    QLabel *heading;
+    QLabel *summary;
     QString root;
+    QString geminiLayout;
+    QString newRuntime;
+    bool settingUp = false;
     QString package;
     QString scenario;
     QLabel *availability;
