@@ -1,0 +1,40 @@
+# Orbiter Qt Launcher
+
+Choose an installed Orbiter runtime and launch a scenario from the same Qt Launchpad window. Switching runtimes loads that installation’s scenarios, saves, and flight settings. When the flight ends, the window returns to the scenario browser.
+
+The selector groups installations into OpenGL, Vulkan, D3D9, and Classic Windows (on Windows). Add-ons are optional and appear in the scenarios and modules of their host runtime. Install a runtime separately to fly.
+
+## Choose a runtime
+
+Start `orbiter-qt-launcher`. Choose **Setup → Add runtime folder…** if your installation is outside the default search locations. Select the runtime in the dropdown, choose a scenario, then click **Launch Orbiter**. Use **Setup → Refresh runtimes** after installing another runtime. **Open simulator profile…** selects a specific installation when several use the same renderer.
+
+The launcher discovers native installations through their profile files and Classic Windows through `Orbiter.exe`. You can also set `ORBITER_RUNTIME_PATH` to a list of install locations separated by your platform’s path separator.
+
+```sh
+orbiter-qt-launcher --list
+orbiter-qt-launcher --search "/path/to/Orbiter" --list
+orbiter-qt-launcher --add-location "/path/to/Orbiter"
+```
+
+## Build and install
+
+Use CMake 3.19 or newer, a C++17 compiler and Qt 6.4 or newer with Widgets. The tests also use Qt Test. On Linux, install a C compiler and the Wayland and X11 development dependencies for GLFW. CMake downloads the pinned GLFW source for joystick support. For an offline build, pass `-DORBITER_GLFW_ARCHIVE=/path/to/glfw.tar.gz` at configure time. Installed Linux profiles can use Python 3 to prepare personal settings and saves.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+cmake --install build --config Release --prefix "$HOME/.local"
+```
+
+Use a native Qt kit for the target platform. If CMake cannot locate Qt, pass `-DCMAKE_PREFIX_PATH=/path/to/Qt/kit`. On Linux, the default install includes a desktop entry and icon. Ensure the install prefix’s `bin` directory is on your desktop session’s executable search path.
+
+## Runtime packages
+
+The same source builds `orbiter-launchpad` for runtime distributors. Stage it separately with the following command, then start it with `--profile <path>` to open that installation. The unified launcher remembers its runtime choice independently.
+
+```sh
+cmake --install build --config Release --component RuntimeLaunchpad --prefix /path/to/runtime-staging
+```
+
+The Qt interface, stock artwork, scenario help and selected runtime configuration and joystick sources come from the [Orbiter Launchpad at db2a1f78](https://github.com/dcajacob/orbiter-cross-platform/tree/db2a1f78d4d5c174949476b38491527a64e25341). The files under `vendor/orbiter` retain their upstream directory layout. See the [MIT license](LICENSE) and [Orbiter credits](resources/credit.htm).
