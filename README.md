@@ -26,6 +26,14 @@ Select your runtime, open **Add-ons**, and choose **Project Apollo (NASSP)**. Th
 
 If Apollo is already present, **Verify or repair NASSP** checks the package and restores missing files. The same tab is available in both launchers built from this project.
 
+## Add Gemini VIII and fly the Agena docking scenario
+
+1. Open **Add-ons → Gemini VIII**. If the selected installation has the Gemini-compatible OpenGL engine, click **Install Gemini VIII**. If you have another engine (including the NASSP OpenGL build), click **Install Gemini with OpenGL runtime**. Launchpad installs the release in a separate user-owned folder and selects it as **OpenGL**. Your other installations keep their settings and saves.
+2. Launchpad downloads and verifies the 3.7 GB release. For an offline install, use **Choose package…** and select the combined `Gemini-VIII-Linux-OpenGL-x86_64.tar.zst`, or select `.tar.zst.part01` with `.part02` in the same folder. Launchpad also checks Downloads and the XDG `orbiter/addons` directories for these files. Installation uses Python 3.11 or later and `zstd`. The release was tested on Ubuntu 26.04 x86-64 with OpenGL.
+3. Click **Launch Gemini VIII — Docking** to open the docked Gemini–Agena scenario. For another point in the flight, open **Scenarios → Gemini VIII - Native Flight** and choose from 23 saves. **Earth 1962 → Gemini VIII** starts on the pad.
+
+**Verify or repair Gemini VIII** checks installed add-on files and restores missing ones. If you already unpacked the release elsewhere, choose its `orbiter-profile.json` under **Setup → Open simulator profile…**. The same menu lets you switch back to a particular OpenGL installation. [Gemini VIII release and downloads](https://github.com/dcajacob/gemini4orbiter/releases/tag/gemini-viii-linux-opengl-20261123)
+
 ## Build and install
 
 Use CMake 3.19 or newer, a C++17 compiler and Qt 6.4 or newer with Widgets. The tests also use Qt Test. On Linux, install a C compiler and the Wayland and X11 development dependencies for GLFW. CMake downloads the pinned GLFW source for joystick support. For an offline build, pass `-DORBITER_GLFW_ARCHIVE=/path/to/glfw.tar.gz` at configure time. Installed Linux profiles can use Python 3 to prepare personal settings and saves.
