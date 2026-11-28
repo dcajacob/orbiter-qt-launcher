@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.19)
-project(orbiter-qt-launcher LANGUAGES CXX)
+project(orbiter-qt-launcher VERSION 0.1.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CTest)
@@ -87,6 +87,22 @@ install(TARGETS orbiter-launchpad
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     install(FILES packaging/linux/orbiter-qt-launcher.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
     install(FILES packaging/linux/orbiter-qt-launcher.png DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/64x64/apps")
+    install(FILES README.md DESTINATION "${CMAKE_INSTALL_DOCDIR}")
+    install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DOCDIR}" RENAME copyright)
+    install(FILES "${glfw_SOURCE_DIR}/LICENSE.md" DESTINATION "${CMAKE_INSTALL_DOCDIR}" RENAME GLFW-LICENSE.md)
+
+    set(CPACK_GENERATOR "DEB")
+    set(CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS
+        OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+    set(CPACK_PACKAGE_CONTACT "Dan CaJacob <3210634+dcajacob@users.noreply.github.com>")
+    set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/dcajacob/orbiter-qt-launcher")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Choose an installed Orbiter runtime, manage optional add-ons and fly scenarios")
+    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+    set(CPACK_DEBIAN_PACKAGE_SECTION games)
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "python3 (>= 3.12), zstd")
+    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-wayland")
+    include(CPack)
 endif()
 
 if(BUILD_TESTING)
