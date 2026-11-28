@@ -22,6 +22,11 @@ PARTS = (("d8793e999b91252b0c4b52e8b679bf354f2a9829495e79f8756e6226d0d83ab9", 18
          ("dfbe9cf3ed6e2d62d1082ad5983405c11f8fa95d6d7540f27d05f12511ed6145", 1820784605))
 
 
+class PackageFolderRequired(ValueError):
+    """The Qt launcher can resume installation with a different source folder."""
+    exit_code = 3
+
+
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -122,7 +127,7 @@ def extract(package, stage, wanted=None):
 def stage_directory(package, stage, manifest, wanted):
     title = manifest["name"]
     if package is None or not package.is_dir():
-        raise ValueError(f"Choose the qualified native {title} package folder.")
+        raise PackageFolderRequired(f"Choose the qualified native {title} package folder.")
     package = package.resolve(strict=True)
     verify_engine(package / "engine", manifest["engine"], title)
     source = stage / "player"
@@ -152,7 +157,7 @@ def stage_directory(package, stage, manifest, wanted):
     for name in sorted(names):
         original = local(package, name)
         if not original.is_file():
-            raise ValueError(f"Missing {title} package file: {name}")
+            raise PackageFolderRequired(f"Missing {title} package file: {name}")
         dest = source / name
         dest.parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(original, dest)
@@ -275,6 +280,8 @@ def main():
             setup(args.root.absolute(), manifest, args.package)
         else:
             install(args.root.resolve(strict=True), args.operation, manifest, args.package)
+    except PackageFolderRequired as exc:
+        parser.exit(exc.exit_code, f"{title}: {exc}\n")
     except (OSError, ValueError, KeyError, tarfile.TarError) as exc:
         parser.exit(1, f"{title}: {exc}\n")
 

@@ -40,6 +40,8 @@ struct MissionRelease {
 };
 
 namespace {
+constexpr int packageFolderRequired = 3; // install_bundle.py: PackageFolderRequired.exit_code
+
 QByteArray readCatalog(const QString &name)
 {
     QFile file(":/launchpad/install/" + name);
@@ -291,6 +293,11 @@ AddonsPage::AddonsPage(QWidget *parent) : QWidget(parent)
             message->setText(error.isEmpty() ? tr("Installation was interrupted. You can retry.") : error);
         }
         updateActions();
+        if (status == QProcess::NormalExit && code == packageFolderRequired && mayRequestRepairFolder) {
+            mayRequestRepairFolder = false;
+            if (choosePackage())
+                startInstaller();
+        }
     });
 }
 
@@ -366,18 +373,18 @@ void AddonsPage::updateActions()
         install->setText(available ? tr("Verify or repair %1").arg(release->title) : tr("Install %1").arg(release->title));
 }
 
-void AddonsPage::choosePackage()
+bool AddonsPage::choosePackage()
 {
     const auto start = package.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) : package;
     const auto path = release && release->folderPackage
         ? QFileDialog::getExistingDirectory(this, tr("Choose the native %1 package folder").arg(release->title), start)
         : QFileDialog::getOpenFileName(this, release ? tr("Choose Gemini VIII release") : tr("Choose NASSP 9 package"),
               start, release ? tr("Gemini release (*.tar.zst *.tar.zst.part01)") : tr("NASSP installer (*.pyz)"));
-    if (!path.isEmpty()) {
-        package = path;
-        message->setText(tr("Selected package: %1").arg(QDir::toNativeSeparators(path)));
-        updateActions();
-    }
+    if (path.isEmpty()) return false;
+    package = path;
+    message->setText(tr("Selected package: %1").arg(QDir::toNativeSeparators(path)));
+    updateActions();
+    return true;
 }
 
 void AddonsPage::installPackage()
@@ -398,11 +405,16 @@ void AddonsPage::installPackage()
         return;
     }
     if ((!release && !QFileInfo(package).isFile())
-        || (release && release->folderPackage && package.isEmpty() && (settingUp || launch->isHidden()))) {
+        || (settingUp && release->folderPackage && package.isEmpty())) {
         package.clear();
-        choosePackage();
-        if (package.isEmpty()) return;
+        if (!choosePackage()) return;
     }
+    mayRequestRepairFolder = release && release->folderPackage && !settingUp;
+    startInstaller();
+}
+
+void AddonsPage::startInstaller()
+{
     QFile helper(release ? ":/launchpad/install/install_bundle.py" : ":/launchpad/install/install_nassp.py");
     if (!helper.open(QIODevice::ReadOnly)) {
         message->setText(tr("Could not open the add-on installer helper."));
