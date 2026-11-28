@@ -47,6 +47,9 @@ void LibraryTest::selectRuntimeAndLaunchScenario()
     QTemporaryDir temp;
     QVERIFY(temp.isValid());
     const QDir root(temp.path());
+#ifdef Q_OS_LINUX
+    qputenv("XDG_DATA_HOME", root.filePath("personal").toUtf8());
+#endif
     const QString marker = root.filePath("session.json");
     const QStringList folders{"OpenGL", "Vulkan", "D3D9", "Alternate OpenGL", "Mission bundle"};
     QStringList profiles;
@@ -100,7 +103,7 @@ void LibraryTest::selectRuntimeAndLaunchScenario()
     }
     auto *addons = window.findChild<QListWidget *>("addonList");
     QVERIFY(addons);
-    QCOMPARE(addons->count(), 5);
+    QCOMPARE(addons->count(), 6);
     QCOMPARE(addons->item(1)->text(), QString("Gemini VIII"));
     addons->setCurrentRow(1);
     auto *gemini = window.findChild<QPushButton *>("installGemini");
@@ -143,6 +146,18 @@ void LibraryTest::selectRuntimeAndLaunchScenario()
         box->setCurrentIndex(i);
         QVERIFY(!og2->isVisible());
         QVERIFY(falcon->text().contains("OpenGL runtime"));
+        QCOMPARE(box->count(), 3);
+    }
+    QCOMPARE(addons->item(5)->text(), QString("Falcon Heavy"));
+    addons->setCurrentRow(5);
+    auto *heavy = window.findChild<QPushButton *>("installFalconHeavy");
+    auto *roadster = window.findChild<QPushButton *>("launchFalconHeavy");
+    QVERIFY(heavy && roadster);
+    QCOMPARE(roadster->text(), QString("Launch Falcon Heavy — Roadster"));
+    for (int i = 0; i < box->count(); ++i) {
+        box->setCurrentIndex(i);
+        QVERIFY(!roadster->isVisible());
+        QVERIFY(heavy->text().contains("OpenGL runtime"));
         QCOMPARE(box->count(), 3);
     }
     addons->setCurrentRow(0);

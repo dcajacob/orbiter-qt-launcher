@@ -1,6 +1,5 @@
 {
   "name": "Falcon 9",
-  "initialConfig": "ConfigDir = .\\Config\\\nScenarioDir = .\\Scenarios\\\nStartPaused = FALSE\nDemoMode = FALSE\nBackgroundImage = FALSE\nAtmosphericWind = FALSE\nStabiliseOrbits = FALSE\nFixedStep = 1\nShutdownMode = 0\nSaveExitScreen = FALSE\n\nFPS = 0\nMenubarMode = 1\nInfobarMode = 1\nVesselCollision = FALSE\nBaseCollision = TRUE\nUnlimitedFuel = FALSE\n\nNativeJoystickRudderAxis = 2\nJoystickThrottleAxis = 1\nNativeJoystickThrottleAxis = 6\nNativeJoystickThrottleInverted = TRUE\nIgnoreThrottleOnStart = TRUE\n\nJoystickIndex = 0\nTileLoadFlags = 3\n\n\n\nOpenGLSamples = 4\n\nImGui_ManuscriptFontFile = Fonts/Roboto-Medium.ttf\n",
   "files": {
     "engine/NativeModules/Vessel/Falcon9R_V12/barge.so": "deebcb556c190529b7f8e725f4c5f587faa2478560fde6a9106f50d8fec2d773",
     "engine/NativeModules/Vessel/Falcon9R_V12/f9_v12.so": "870456e493146965b5b9dc204ee8af9fa58951f5949d7c6e5d4bb0ff93d55c0d",
