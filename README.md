@@ -56,6 +56,14 @@ The standalone install includes seven verified checkpoints, a showcase flight, a
 
 **Verify or repair Falcon 9** checks the installed files and restores missing ones from the package folder. Your personal flights and settings are preserved.
 
+## Add Falcon Heavy and launch the Roadster
+
+1. Select a runtime and open **Add-ons → Falcon Heavy**. Launchpad finds the matching native Ubuntu 26.04 x86-64 OpenGL package in the local add-on cache or at `~/Games/Orbiter-SpaceX`. If your SpaceX installation lives elsewhere, click **Choose package folder…** and select its folder containing `orbiter-profile.json`. [SpaceX Linux installer v2026.11.27.2](https://github.com/dcajacob/orbiter-spacex-linux-installer/releases/tag/v2026.11.27.2)
+2. Click **Install Falcon Heavy** to add it to the selected compatible runtime. Falcon Heavy includes the Roadster and can share an installation with Falcon 9 or Crew Dragon. If the selected engine is incompatible, click **Install Falcon Heavy with OpenGL runtime** to set up a separate OpenGL installation.
+3. Click **Launch Falcon Heavy — Roadster**. The flight opens at LC-39A with the Roadster attached. Press **V** to start the ascent autopilot. To resume after core separation, in parking orbit, or after Roadster deployment, open **Scenarios → SpaceX Verified Flights → Falcon Heavy**.
+
+**Verify or repair Falcon Heavy** restores missing package files and preserves personal flights and settings.
+
 ## Build and install
 
 Use CMake 3.19 or newer, a C++17 compiler and Qt 6.4 or newer with Widgets. The tests also use Qt Test. On Linux, install a C compiler and the Wayland and X11 development dependencies for GLFW. CMake downloads the pinned GLFW source for joystick support. For an offline build, pass `-DORBITER_GLFW_ARCHIVE=/path/to/glfw.tar.gz` at configure time. Installed Linux profiles can use Python 3 to prepare personal settings and saves.

@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QList>
 #include <QListWidget>
 #include <QPushButton>
 #include <QProgressBar>
@@ -35,6 +36,7 @@ struct MissionRelease {
     QByteArray catalog;
     bool folderPackage;
     bool installsPlanetTiles = false;
+    QStringList requiredAssets{};
 };
 
 namespace {
@@ -88,11 +90,20 @@ const MissionRelease *selectedRelease(int row)
         QObject::tr("Install Falcon 9 with OpenGL runtime"), "installFalcon9", "launchFalcon9",
         readSpaceXCatalog("falcon9_release.json"), true, true
     };
-    if (row == 4) return &falcon9;
-    if (row == 3) return &dragon;
-    if (row == 1) return &gemini;
-    if (row == 2) return &mercury;
-    return nullptr;
+    static const MissionRelease heavy{
+        QObject::tr("Falcon Heavy"), QObject::tr("Fly the Roadster demonstration from LC-39A. Press V to start the ascent autopilot."),
+        "SpaceX Showcase/Falcon Heavy - Roadster.scn", QObject::tr("Launch Falcon Heavy — Roadster"),
+        {"Vessel/FalconHeavy/f9h.so", "Vessel/FalconHeavy/lc39a_strongback_h.so", "Vessel/FalconHeavy/landpad.so",
+         "Vessel/FalconHeavy/barge.so", "Vessel/FalconHeavy/f9h_stg1_port.so", "Vessel/FalconHeavy/f9h_stg1_starboard.so",
+         "Vessel/FalconHeavy/f9h_stg1_centre.so"},
+        "addons/falconHeavyPackage", {"FalconHeavy-linux-opengl-x86_64", "Orbiter-SpaceX"}, "opengl-falcon-heavy-20261127",
+        QObject::tr("Install Falcon Heavy with OpenGL runtime"), "installFalconHeavy", "launchFalconHeavy",
+        readSpaceXCatalog("falcon_heavy_release.json"), true, true,
+        {"Config/Vessels/tesla_roadster/f9h.cfg", "Config/Vessels/tesla_roadster/tesla_roadster.cfg",
+         "Meshes/tesla_roadster/tesla_roadster.msh", "Meshes/tesla_roadster/roadster_adaptor.msh"}
+    };
+    static const QList<const MissionRelease *> missions{nullptr, &gemini, &mercury, &dragon, &falcon9, &heavy};
+    return missions.value(row);
 }
 
 const QString packageName = QStringLiteral("NASSP-9-linux-x86_64-ubuntu26.04.pyz");
@@ -312,9 +323,13 @@ void AddonsPage::updateActions()
 {
     const auto required = release ? release->modules : QStringList{
         "Vessel/ProjectApollo/Saturn5.so", "Vessel/ProjectApollo/LEM.so", "Plugin/ApolloRTCCMFD.so", "Plugin/ProjectApolloMFD.so"};
-    const QDir modules(runtime.modules);
-    const bool available = !root.isEmpty() && QFileInfo(scenario).isFile()
-        && std::all_of(required.begin(), required.end(), [&](const QString &path) { return QFileInfo(modules.filePath(path)).isFile(); });
+    const auto hasFiles = [](const QDir &directory, const QStringList &paths) {
+        return std::all_of(paths.cbegin(), paths.cend(), [&](const QString &path) {
+            return QFileInfo(directory.filePath(path)).isFile();
+        });
+    };
+    const bool available = !root.isEmpty() && QFileInfo(scenario).isFile() && hasFiles(QDir(runtime.modules), required)
+        && (!release || hasFiles(QDir(runtime.assets), release->requiredAssets));
     const bool canInstall = release ? supportsLinuxRelease() : !root.isEmpty();
     list->setEnabled(!busy());
     progress->setVisible(busy());
