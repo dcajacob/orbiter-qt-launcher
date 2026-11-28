@@ -4,6 +4,10 @@ Choose an installed Orbiter runtime and launch a scenario from the same Qt Launc
 
 The selector groups installations into OpenGL, Vulkan, D3D9, and Classic Windows (on Windows). Add-ons are optional and appear in the scenarios and modules of their host runtime. Install a runtime separately to fly.
 
+On Linux, **Flight settings → Video → Anti-aliasing** sets the sample count for
+the selected flight configuration. The MSAA-capable runtimes default to 4×.
+Choose Off (1×), 2×, 4× or 8×. The setting takes effect at the next flight.
+
 ## Choose a runtime
 
 Start `orbiter-qt-launcher`. Choose **Setup → Add runtime folder…** if your installation is outside the default search locations. Select the runtime in the dropdown, choose a scenario, then click **Launch Orbiter**. Use **Setup → Refresh runtimes** after installing another runtime. **Open simulator profile…** selects a specific installation when several use the same renderer.
