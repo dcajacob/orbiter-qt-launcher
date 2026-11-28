@@ -48,6 +48,14 @@ If Apollo is already present, **Verify or repair NASSP** checks the package and 
 
 The standalone install includes seven verified checkpoints, a showcase flight, and 15 original scenarios. Five additional pad scenarios use Falcon 9 or Falcon Heavy and are available in the full SpaceX profile. **Verify or repair Crew Dragon** restores missing files from the local package.
 
+## Add Falcon 9 and fly the OG2 mission
+
+1. Select your runtime and open **Add-ons → Falcon 9**. Launchpad looks for the matching Ubuntu 26.04 x86-64 OpenGL package in the local add-on cache or in `~/Games/Orbiter-SpaceX`. If you installed the SpaceX player elsewhere, use **Choose package folder…** and select the folder containing `orbiter-profile.json`, `engine`, and `resources`. [SpaceX Linux installer v2026.11.27.2](https://github.com/dcajacob/orbiter-spacex-linux-installer/releases/tag/v2026.11.27.2)
+2. Click **Install Falcon 9** to add it to the selected compatible OpenGL installation, including one set up for Crew Dragon. With a different engine, **Install Falcon 9 with OpenGL runtime** creates and selects a separate installation. Falcon 9 includes its launch sites, vessels and payloads. Crew Dragon and the other spacecraft stay optional.
+3. Click **Launch Falcon 9 — OG2 parking orbit**. The first stage has landed and the upper stage carries eleven satellites. With Falcon 9 in focus, press **J** once per satellite to deploy it. For liftoff, choose **Scenarios → Falcon9 for Orbiter2016 → OG2 launch(SLC40 LZ1 flyback)**.
+
+**Verify or repair Falcon 9** checks the installed files and restores missing ones from the package folder. Your personal flights and settings are preserved.
+
 ## Build and install
 
 Use CMake 3.19 or newer, a C++17 compiler and Qt 6.4 or newer with Widgets. The tests also use Qt Test. On Linux, install a C compiler and the Wayland and X11 development dependencies for GLFW. CMake downloads the pinned GLFW source for joystick support. For an offline build, pass `-DORBITER_GLFW_ARCHIVE=/path/to/glfw.tar.gz` at configure time. Installed Linux profiles can use Python 3 to prepare personal settings and saves.
