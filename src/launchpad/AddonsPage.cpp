@@ -18,10 +18,53 @@
 #include <QStandardPaths>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
+struct MissionRelease {
+    QString title;
+    QString summary;
+    QString scenario;
+    QString launchLabel;
+    QStringList modules;
+    QString packageSetting;
+    QStringList packages;
+    QString directory;
+    QString setupLabel;
+    QString installButton;
+    QString launchButton;
+    QByteArray catalog;
+    bool folderPackage;
+};
+
 namespace {
+QByteArray readCatalog(const QString &name)
+{
+    QFile file(":/launchpad/install/" + name);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
+}
+
+const MissionRelease *selectedRelease(int row)
+{
+    static const MissionRelease gemini{
+        QObject::tr("Gemini VIII"), QObject::tr("Fly the Titan ascent, rendezvous and dock with Agena, or resume through Pacific recovery."),
+        "Gemini VIII - Native Flight/13 docking.scn", QObject::tr("Launch Gemini VIII — Docking"),
+        {"Vessel/Gemini_Titan.so", "Vessel/GATV.so"}, "addons/geminiPackage",
+        {"Gemini-VIII-Linux-OpenGL-x86_64.tar.zst", "Gemini-VIII-Linux-OpenGL-x86_64.tar.zst.part01"},
+        "opengl-gemini-20261123", QObject::tr("Install Gemini with OpenGL runtime"), "installGemini", "launchGemini", readCatalog("gemini_release.json"), false
+    };
+    static const MissionRelease mercury{
+        QObject::tr("Project Mercury X"), QObject::tr("Fly Friendship 7 from Cape Canaveral or choose another Mercury mission in Scenarios."),
+        "Project Mercury/Historical launch scenarios/3. Launch of Friendship 7.scn", QObject::tr("Launch Friendship 7"),
+        {"Vessel/ProjectMercury/ProjectMercuryAtlas.so", "Vessel/ProjectMercury/Mercury_LC14.so"}, "addons/mercuryPackage",
+        {"ProjectMercuryX-native-linux-opengl-x86_64"}, "opengl-mercury-20261121", QObject::tr("Install Mercury with OpenGL runtime"), "installMercury", "launchMercury",
+        readCatalog("mercury_release.json"), true
+    };
+    if (row == 1) return &gemini;
+    if (row == 2) return &mercury;
+    return nullptr;
+}
+
 const QString packageName = QStringLiteral("NASSP-9-linux-x86_64-ubuntu26.04.pyz");
-const QString geminiArchive = QStringLiteral("Gemini-VIII-Linux-OpenGL-x86_64.tar.zst");
-const QString docking = QStringLiteral("Gemini VIII - Native Flight/13 docking.scn");
 const QString lunarOrbit = QStringLiteral("Apollo 11 - Native Linux Saves/04 - Lunar orbit.scn");
 
 QString nasspRoot(const SimulatorProfile &profile)
@@ -48,7 +91,7 @@ QString nasspRoot(const SimulatorProfile &profile)
     return {};
 }
 
-bool supportsGemini()
+bool supportsLinuxRelease()
 {
 #ifdef Q_OS_LINUX
     return QSysInfo::currentCpuArchitecture() == "x86_64";
@@ -57,20 +100,11 @@ bool supportsGemini()
 #endif
 }
 
-const QByteArray &geminiManifest()
-{
-    static const auto data = [] {
-        QFile file(":/launchpad/install/gemini_release.json");
-        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
-    }();
-    return data;
-}
-
-QString geminiRoot(const SimulatorProfile &profile, QString &layout)
+QString releaseRoot(const SimulatorProfile &profile, const MissionRelease &release, QString &layout)
 {
     layout.clear();
     // This engine predates the --graphics option supplied by explicit backend profiles.
-    if (!supportsGemini() || !profile.native || !profile.graphics.isEmpty())
+    if (!supportsLinuxRelease() || !profile.native || !profile.graphics.isEmpty())
         return {};
     const QFileInfo exe(profile.executable);
     const auto engine = exe.absoluteDir();
@@ -82,7 +116,7 @@ QString geminiRoot(const SimulatorProfile &profile, QString &layout)
         || profile.assets != dir.filePath(bundle ? "resources" : "assets")
         || profile.modules != engine.filePath("NativeModules"))
         return {};
-    static const auto hashes = QJsonDocument::fromJson(geminiManifest()).object().value("engine").toObject();
+    const auto hashes = QJsonDocument::fromJson(release.catalog).object().value("engine").toObject();
     if (hashes.isEmpty()) return {};
     for (auto it = hashes.begin(); it != hashes.end(); ++it) {
         QFile binary(engine.filePath(it.key()));
@@ -95,10 +129,14 @@ QString geminiRoot(const SimulatorProfile &profile, QString &layout)
     return dir.absolutePath();
 }
 
-QString findPackage(const QString &root, const QString &key, const QStringList &names)
+QString findPackage(const QString &root, const QString &key, const QStringList &names, bool folder)
 {
+    const auto usable = [folder](const QString &path) {
+        return folder ? QFileInfo(path).isDir() && QFileInfo(QDir(path).filePath("orbiter-profile.json")).isFile()
+                      : QFileInfo(path).isFile();
+    };
     const auto saved = QSettings().value(key).toString();
-    if (QFileInfo(saved).isFile())
+    if (!saved.isEmpty() && usable(saved))
         return saved;
     auto dirs = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, "orbiter/addons",
                                           QStandardPaths::LocateDirectory);
@@ -108,7 +146,7 @@ QString findPackage(const QString &root, const QString &key, const QStringList &
     for (const auto &dir : dirs) {
         for (const auto &name : names) {
             const auto path = QDir(dir).filePath(name);
-            if (!dir.isEmpty() && QFileInfo(path).isFile())
+            if (!dir.isEmpty() && usable(path))
                 return path;
         }
     }
@@ -123,7 +161,8 @@ AddonsPage::AddonsPage(QWidget *parent) : QWidget(parent)
     list->setObjectName("addonList");
     list->setAccessibleName(tr("Available add-ons"));
     list->addItem(tr("Project Apollo (NASSP)"));
-    list->addItem(tr("Gemini VIII"));
+    list->addItem(selectedRelease(1)->title);
+    list->addItem(selectedRelease(2)->title);
     list->setCurrentRow(0);
     layout->addWidget(list, 1);
     auto *detail = new QVBoxLayout;
@@ -162,12 +201,10 @@ AddonsPage::AddonsPage(QWidget *parent) : QWidget(parent)
     detail->addLayout(actions);
     detail->addWidget(launch, 0, Qt::AlignLeft);
 
-    newRuntime = QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
-        .filePath("orbiter/runtimes/opengl-gemini-20261123");
     connect(list, &QListWidget::currentRowChanged, this, [this] { setRuntime(runtime); });
     connect(&installer, &QProcess::readyReadStandardOutput, this, [this] {
         const auto output = QString::fromUtf8(installer.readAllStandardOutput()).trimmed();
-        if (isGemini() && !output.isEmpty())
+        if (release && !output.isEmpty())
             message->setText(output.section('\n', -1));
     });
     connect(browse, &QPushButton::clicked, this, &AddonsPage::choosePackage);
@@ -188,8 +225,8 @@ AddonsPage::AddonsPage(QWidget *parent) : QWidget(parent)
                 emit runtimeRequested(QDir(newRuntime).filePath("Launchpad profile.json"));
             else
                 emit installed();
-            message->setText(isGemini()
-                ? tr("Gemini VIII is installed. Choose the docking flight here or another mission save in Scenarios.")
+            message->setText(release
+                ? tr("%1 is installed. Launch the selected flight here or choose another in Scenarios.").arg(release->title)
                 : tr("NASSP is installed. For Apollo instruments, enable ApolloRTCCMFD and ProjectApolloMFD in Flight settings → Modules."));
         } else {
             const auto error = QString::fromUtf8(installer.readAllStandardError()).trimmed();
@@ -199,82 +236,81 @@ AddonsPage::AddonsPage(QWidget *parent) : QWidget(parent)
     });
 }
 
-bool AddonsPage::isGemini() const
-{
-    return list->currentRow() == 1;
-}
-
 QString AddonsPage::packageSetting() const
 {
-    return isGemini() ? "addons/geminiPackage" : "addons/nasspPackage";
+    return release ? release->packageSetting : QStringLiteral("addons/nasspPackage");
 }
 
 void AddonsPage::setRuntime(const SimulatorProfile &profile)
 {
     runtime = profile;
-    const bool gemini = isGemini();
-    root = gemini ? geminiRoot(runtime, geminiLayout) : nasspRoot(runtime);
-    scenario = root.isEmpty() ? QString() : QDir(runtime.scenarioRoot).filePath(gemini ? docking : lunarOrbit);
-    const auto names = gemini ? QStringList{geminiArchive, geminiArchive + ".part01"} : QStringList{packageName};
-    package = findPackage(root, packageSetting(), names);
-    heading->setText(gemini ? tr("Gemini VIII") : tr("Project Apollo (NASSP 9)"));
-    summary->setText(gemini ? tr("Fly the Titan ascent, rendezvous and dock with Agena, or resume through Pacific recovery.")
-                            : tr("Apollo spacecraft, cockpit instruments and mission scenarios."));
-    progress->setAccessibleName(gemini ? tr("Installing Gemini VIII") : tr("Installing NASSP"));
+    release = selectedRelease(list->currentRow());
+    root = release ? releaseRoot(runtime, *release, releaseLayout) : nasspRoot(runtime);
+    newRuntime = release ? QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
+                               .filePath("orbiter/runtimes/" + release->directory) : QString();
+    scenario = root.isEmpty() ? QString() : QDir(runtime.scenarioRoot).filePath(release ? release->scenario : lunarOrbit);
+    package = findPackage(root, packageSetting(), release ? release->packages : QStringList{packageName},
+                          release && release->folderPackage);
+    heading->setText(release ? release->title : tr("Project Apollo (NASSP 9)"));
+    summary->setText(release ? release->summary : tr("Apollo spacecraft, cockpit instruments and mission scenarios."));
+    progress->setAccessibleName(release ? tr("Installing %1").arg(release->title) : tr("Installing NASSP"));
     message->clear();
     if (!root.isEmpty())
         availability->setText(tr("Installation: %1").arg(QDir::toNativeSeparators(root)));
-    else if (!gemini)
+    else if (!release)
         availability->setText(tr("Choose the matching unified Ubuntu 26.04 x86-64 OpenGL installation in Runtime to install this preview."));
-    else if (!supportsGemini())
-        availability->setText(tr("The Gemini VIII release requires Linux x86-64 with OpenGL."));
+    else if (!supportsLinuxRelease())
+        availability->setText(tr("%1 requires Linux x86-64 with OpenGL.").arg(release->title));
     else
-        availability->setText(tr("Gemini VIII needs its compatible Linux OpenGL engine. Use a separate installation at %1.")
-                              .arg(QDir::toNativeSeparators(newRuntime)));
+        availability->setText(tr("%1 needs its compatible Linux OpenGL engine. Use a separate installation at %2.")
+                              .arg(release->title, QDir::toNativeSeparators(newRuntime)));
     updateActions();
     if (!launch->isHidden())
-        message->setText(gemini ? tr("Gemini VIII is available in this installation.") : tr("Apollo 11 is available in this installation."));
-    else if (gemini && supportsGemini() && package.isEmpty()
+        message->setText(release ? tr("%1 is available in this installation.").arg(release->title) : tr("Apollo 11 is available in this installation."));
+    else if (release && supportsLinuxRelease() && package.isEmpty()
              && !(root.isEmpty() && QFileInfo::exists(QDir(newRuntime).filePath("Launchpad profile.json"))))
-        message->setText(tr("Install downloads the 3.7 GB Gemini VIII release. You can also choose a downloaded archive or its first part."));
-    else if (!gemini && !root.isEmpty() && package.isEmpty())
+        message->setText(release->folderPackage ? tr("Choose the qualified native Mercury package folder to install.")
+                         : tr("Install downloads the 3.7 GB Gemini VIII release. You can also choose a downloaded archive or its first part."));
+    else if (!release && !root.isEmpty() && package.isEmpty())
         message->setText(tr("Choose the NASSP 9 preview package (%1) to install.").arg(packageName));
 }
 
 void AddonsPage::updateActions()
 {
-    const bool gemini = isGemini();
+    const auto required = release ? release->modules : QStringList{
+        "Vessel/ProjectApollo/Saturn5.so", "Vessel/ProjectApollo/LEM.so", "Plugin/ApolloRTCCMFD.so", "Plugin/ProjectApolloMFD.so"};
     const QDir modules(runtime.modules);
-    const bool available = !root.isEmpty() && QFileInfo(scenario).isFile() && (gemini
-        ? modules.exists("Vessel/Gemini_Titan.so") && modules.exists("Vessel/GATV.so")
-        : modules.exists("Vessel/ProjectApollo/Saturn5.so") && modules.exists("Vessel/ProjectApollo/LEM.so")
-          && modules.exists("Plugin/ApolloRTCCMFD.so") && modules.exists("Plugin/ProjectApolloMFD.so"));
-    const bool canInstall = gemini ? supportsGemini() : !root.isEmpty();
+    const bool available = !root.isEmpty() && QFileInfo(scenario).isFile()
+        && std::all_of(required.begin(), required.end(), [&](const QString &path) { return QFileInfo(modules.filePath(path)).isFile(); });
+    const bool canInstall = release ? supportsLinuxRelease() : !root.isEmpty();
     list->setEnabled(!busy());
     progress->setVisible(busy());
     launch->setVisible(available);
     launch->setEnabled(available && !busy());
-    launch->setText(gemini ? tr("Launch Gemini VIII — Docking") : tr("Launch Apollo 11 — Lunar orbit"));
-    launch->setObjectName(gemini ? "launchGemini" : "launchApollo");
+    launch->setText(release ? release->launchLabel : tr("Launch Apollo 11 — Lunar orbit"));
+    launch->setObjectName(release ? release->launchButton : "launchApollo");
+    browse->setText(release && release->folderPackage ? tr("Choose package folder…") : tr("Choose package…"));
     browse->setVisible(canInstall);
     browse->setEnabled(!busy());
     browse->setToolTip(package);
-    install->setObjectName(gemini ? "installGemini" : "installNassp");
+    install->setObjectName(release ? release->installButton : "installNassp");
     install->setEnabled(canInstall && !busy());
-    if (!gemini)
+    if (!release)
         install->setText(available ? tr("Verify or repair NASSP") : tr("Install NASSP"));
     else if (root.isEmpty())
         install->setText(QFileInfo::exists(QDir(newRuntime).filePath("Launchpad profile.json"))
-            ? tr("Use compatible OpenGL runtime") : tr("Install Gemini with OpenGL runtime"));
+            ? tr("Use compatible OpenGL runtime") : release->setupLabel);
     else
-        install->setText(available ? tr("Verify or repair Gemini VIII") : tr("Install Gemini VIII"));
+        install->setText(available ? tr("Verify or repair %1").arg(release->title) : tr("Install %1").arg(release->title));
 }
 
 void AddonsPage::choosePackage()
 {
-    const QString path = QFileDialog::getOpenFileName(this, isGemini() ? tr("Choose Gemini VIII release") : tr("Choose NASSP 9 package"),
-        package.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) : package,
-        isGemini() ? tr("Gemini release (*.tar.zst *.tar.zst.part01)") : tr("NASSP installer (*.pyz)"));
+    const auto start = package.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) : package;
+    const auto path = release && release->folderPackage
+        ? QFileDialog::getExistingDirectory(this, tr("Choose the native Mercury package folder"), start)
+        : QFileDialog::getOpenFileName(this, release ? tr("Choose Gemini VIII release") : tr("Choose NASSP 9 package"),
+              start, release ? tr("Gemini release (*.tar.zst *.tar.zst.part01)") : tr("NASSP installer (*.pyz)"));
     if (!path.isEmpty()) {
         package = path;
         message->setText(tr("Selected package: %1").arg(QDir::toNativeSeparators(path)));
@@ -285,47 +321,47 @@ void AddonsPage::choosePackage()
 void AddonsPage::installPackage()
 {
     if (!install->isEnabled() || busy()) return;
-    const bool gemini = isGemini();
-    settingUp = gemini && root.isEmpty();
+    settingUp = release && root.isEmpty();
     const auto managedProfile = QDir(newRuntime).filePath("Launchpad profile.json");
     if (settingUp && QFileInfo::exists(managedProfile)) {
         try {
             QString layout;
-            if (geminiRoot(SimulatorProfile::load(managedProfile), layout) == newRuntime)
+            if (releaseRoot(SimulatorProfile::load(managedProfile), *release, layout) == newRuntime)
                 emit runtimeRequested(managedProfile);
             else
-                message->setText(tr("The engine at %1 differs from the Gemini VIII release.").arg(newRuntime));
+                message->setText(tr("The engine at %1 differs from the %2 package.").arg(newRuntime, release->title));
         } catch (const std::exception &error) {
             message->setText(QString::fromUtf8(error.what()));
         }
         return;
     }
-    if (!gemini && !QFileInfo(package).isFile()) {
+    if ((!release && !QFileInfo(package).isFile())
+        || (release && release->folderPackage && package.isEmpty() && (settingUp || launch->isHidden()))) {
         package.clear();
         choosePackage();
         if (package.isEmpty()) return;
     }
-    QFile helper(gemini ? ":/launchpad/install/install_gemini.py" : ":/launchpad/install/install_nassp.py");
+    QFile helper(release ? ":/launchpad/install/install_bundle.py" : ":/launchpad/install/install_nassp.py");
     if (!helper.open(QIODevice::ReadOnly)) {
         message->setText(tr("Could not open the add-on installer helper."));
         return;
     }
     QStringList args{"-I", "-c", QString::fromUtf8(helper.readAll())};
     QByteArray files;
-    if (gemini) {
-        args << (settingUp ? "setup" : geminiLayout) << (settingUp ? newRuntime : root);
+    if (release) {
+        args << (settingUp ? "setup" : releaseLayout) << (settingUp ? newRuntime : root);
         if (!package.isEmpty()) args << package;
-        files = geminiManifest();
+        files = release->catalog;
         if (files.isEmpty()) {
-            message->setText(tr("Could not read the Gemini file catalog."));
+            message->setText(tr("Could not read the %1 file catalog.").arg(release->title));
             return;
         }
     } else {
         args << package << root;
     }
-    message->setText(gemini ? tr("Checking the Gemini VIII release…") : tr("Checking the package and installing NASSP…"));
+    message->setText(release ? tr("Checking the %1 package…").arg(release->title) : tr("Checking the package and installing NASSP…"));
     installer.start("python3", args);
-    if (gemini)
+    if (release)
         installer.write(files);
     installer.closeWriteChannel();
     updateActions();

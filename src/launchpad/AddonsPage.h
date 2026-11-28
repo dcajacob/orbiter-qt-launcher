@@ -4,6 +4,7 @@
 #include <QProcess>
 #include <QWidget>
 
+struct MissionRelease;
 class QListWidget;
 class QLabel;
 class QPushButton;
@@ -26,7 +27,6 @@ private:
     void updateActions();
     void choosePackage();
     void installPackage();
-    bool isGemini() const;
     QString packageSetting() const;
 
     QProcess installer;
@@ -35,7 +35,8 @@ private:
     QLabel *heading;
     QLabel *summary;
     QString root;
-    QString geminiLayout;
+    const MissionRelease *release = nullptr;
+    QString releaseLayout;
     QString newRuntime;
     bool settingUp = false;
     QString package;

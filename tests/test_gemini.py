@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "resources"))
-import install_gemini as gemini
+import install_bundle as gemini
 
 
 def checksum(data):
@@ -28,7 +28,8 @@ class GeminiTest(unittest.TestCase):
         self.module = "engine/NativeModules/Vessel/GATV.so"
         self.files = {self.docking: b"Docked", self.module: b"Vessel"}
         self.engine = {"orbiter-production": b"Engine", "NativeModules/Graphics/OGLClient.so": b"OpenGL"}
-        self.manifest = {"engine": {k: checksum(v) for k, v in self.engine.items()},
+        self.manifest = {"name": "Gemini VIII", "baseEntry": r"DIR Earth\BaseGemini CONTEXT Gemini",
+                         "engine": {k: checksum(v) for k, v in self.engine.items()},
                          "files": {k: checksum(v) for k, v in self.files.items()}}
         self.profile = {"executable": "engine/run-orbiter", "assets": "resources"}
         entries = {**self.files, **{"engine/" + k: v for k, v in self.engine.items()},
@@ -71,7 +72,7 @@ class GeminiTest(unittest.TestCase):
         module.unlink()
         gemini.install(self.root, "stock", self.manifest, self.archive)
         gemini.install(self.root, "stock", self.manifest, None)  # No download to verify a complete install.
-        self.assertEqual(earth.read_bytes(), self.earth.replace(b"DIR Earth", gemini.BASE_ENTRY + b"\r\nDIR Earth"))
+        self.assertEqual(earth.read_bytes(), self.earth.replace(b"DIR Earth", self.manifest["baseEntry"].encode() + b"\r\nDIR Earth"))
         self.assertEqual(save.read_bytes(), b"personal save")
         self.assertEqual(config.read_bytes(), b"personal config")
         self.assertEqual(scenario.read_bytes(), b"Docked")

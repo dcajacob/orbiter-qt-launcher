@@ -1,4 +1,6 @@
 {
+  "name": "Gemini VIII",
+  "baseEntry": "DIR Earth\\BaseGemini CONTEXT Gemini",
   "engine": {
     "orbiter-production": "338648ce13adb66952f8db801511e578550d70e4fde3d0a0da9c93416a47edd0",
     "liborbiter_production_boundary.so": "480946e74af8806d9344975c04a6d10db07ccc928de13e58161772cc8ed38406",

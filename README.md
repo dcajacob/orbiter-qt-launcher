@@ -34,6 +34,12 @@ If Apollo is already present, **Verify or repair NASSP** checks the package and 
 
 **Verify or repair Gemini VIII** checks installed add-on files and restores missing ones. If you already unpacked the release elsewhere, choose its `orbiter-profile.json` under **Setup → Open simulator profile…**. The same menu lets you switch back to a particular OpenGL installation. [Gemini VIII release and downloads](https://github.com/dcajacob/gemini4orbiter/releases/tag/gemini-viii-linux-opengl-20261123)
 
+## Add Project Mercury X and launch Friendship 7
+
+1. Open **Add-ons → Project Mercury X**. This preview uses the November 21 native Linux x86-64 OpenGL player package. If prompted, click **Choose package folder…** and select the unpacked folder containing `orbiter-profile.json`, `engine` and `resources`. Launchpad also looks for `ProjectMercuryX-native-linux-opengl-x86_64` in Downloads and in your XDG `orbiter/addons` directories. The native package is distributed separately and currently has no public binary release. [Project Mercury X native packaging](https://github.com/dcajacob/ProjectMercuryX/tree/HEAD/Native)
+2. Click **Install Project Mercury X** to add the spacecraft, launch sites and scenarios to the selected compatible engine. With another engine, click **Install Mercury with OpenGL runtime** to create and select a separate OpenGL installation. Launchpad checks the package and preserves existing flights and settings.
+3. Click **Launch Friendship 7** to start John Glenn’s Mercury-Atlas 6 scenario at Cape Canaveral. Open **Scenarios → Mercury - Native Linux Saves** for 15 checkpoints from ascent through splashdown. **Verify or repair Project Mercury X** restores missing add-on files from the package folder.
+
 ## Build and install
 
 Use CMake 3.19 or newer, a C++17 compiler and Qt 6.4 or newer with Widgets. The tests also use Qt Test. On Linux, install a C compiler and the Wayland and X11 development dependencies for GLFW. CMake downloads the pinned GLFW source for joystick support. For an offline build, pass `-DORBITER_GLFW_ARCHIVE=/path/to/glfw.tar.gz` at configure time. Installed Linux profiles can use Python 3 to prepare personal settings and saves.
