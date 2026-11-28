@@ -9,9 +9,9 @@ inline void applyLaunchpadAppearance(QApplication &app)
     app.setStyleSheet(R"(
         QWidget#launchpad { background: #101925; }
         QDialog#flightSettings, QDialog#orbiterAbout { background: #101925; }
-        QDialog#flightSettings QTabWidget::pane, QDialog#orbiterAbout QTabWidget::pane { background: #172433; border: 1px solid #344a60; }
-        QDialog#flightSettings QTabBar::tab, QDialog#orbiterAbout QTabBar::tab { background: #21354a; padding: 6px 14px; }
-        QDialog#flightSettings QTabBar::tab:selected, QDialog#orbiterAbout QTabBar::tab:selected { background: #2d5475; }
+        QTabWidget#launchpadTabs::pane, QDialog#flightSettings QTabWidget::pane, QDialog#orbiterAbout QTabWidget::pane { background: #172433; border: 1px solid #344a60; }
+        QTabWidget#launchpadTabs QTabBar::tab, QDialog#flightSettings QTabBar::tab, QDialog#orbiterAbout QTabBar::tab { background: #21354a; padding: 6px 14px; }
+        QTabWidget#launchpadTabs QTabBar::tab:selected, QDialog#flightSettings QTabBar::tab:selected, QDialog#orbiterAbout QTabBar::tab:selected { background: #2d5475; }
         QDialog#flightSettings QDoubleSpinBox { background: #101925; padding: 4px; }
         QComboBox#windowAspectRatio, QComboBox#windowAspectRatio QAbstractItemView {
             background: #21354a; color: #e5edf6; selection-background-color: #2d5475;
@@ -30,7 +30,7 @@ inline void applyLaunchpadAppearance(QApplication &app)
         QLabel#heading { font-size: 28px; font-weight: 600; }
         QLabel#scenarioTitle { font-size: 24px; font-weight: 600; margin: 2px 0; }
         QLabel#scenarioLocation, QLabel#launchStatus { color: #a9bdcf; }
-        QLineEdit, QTreeWidget, QTextBrowser, QMenu {
+        QListWidget#addonList, QLineEdit, QTreeWidget, QTextBrowser, QMenu {
             color: #e5edf6; background: #172433; border: 1px solid #344a60;
             border-radius: 6px; selection-background-color: #2d5475; selection-color: #ffffff;
         }
@@ -55,6 +55,6 @@ inline void applyLaunchpadAppearance(QApplication &app)
         QPushButton#launchButton { color: #0c2536; background: #8fd5f6; border-color: #8fd5f6; font-weight: 600; }
         QPushButton#launchButton:hover { background: #b3e5fc; }
         QPushButton#launchButton:focus { border-color: #ffffff; }
-        QPushButton#launchButton:disabled { color: #9aafbf; background: #283847; border-color: #40556a; }
+        QPushButton:disabled, QPushButton#launchButton:disabled { color: #9aafbf; background: #283847; border-color: #40556a; }
     )");
 }

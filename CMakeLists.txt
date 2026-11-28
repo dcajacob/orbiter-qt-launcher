@@ -14,12 +14,14 @@ configure_file(resources/about.hpp.in about.hpp @ONLY)
 add_library(launchpad STATIC
     src/RuntimeLibrary.cpp
     src/launchpad/AboutDialog.cpp
+    src/launchpad/AddonsPage.cpp
     src/launchpad/ExtraPage.cpp
     src/launchpad/FlightSettings.cpp
     src/launchpad/Launchpad.cpp
     src/launchpad/ModulesPage.cpp
     src/launchpad/ScenarioEditor.cpp
     src/launchpad/SimulatorProfile.cpp)
+set_target_properties(launchpad PROPERTIES AUTOMOC ON)
 target_compile_features(launchpad PUBLIC cxx_std_17)
 target_link_libraries(launchpad PUBLIC Qt6::Widgets)
 target_include_directories(launchpad
@@ -55,7 +57,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_definitions(launchpad PRIVATE GLFW_INCLUDE_NONE)
     target_link_libraries(launchpad PRIVATE glfw)
     qt_add_resources(launchpad "installer" PREFIX "/launchpad/install" BASE "${resources}"
-        FILES "${resources}/launch_linux.py")
+        FILES "${resources}/launch_linux.py" "${resources}/install_nassp.py")
 endif()
 
 qt_add_resources(launchpad "banner" PREFIX "/launchpad" BASE "${resources}"
@@ -95,4 +97,10 @@ if(BUILD_TESTING)
         set_tests_properties(${target} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endforeach()
     add_test(NAME launcher-help COMMAND orbiter-qt-launcher --help)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        find_package(Python3 3.12 COMPONENTS Interpreter)
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME nassp-installer COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nassp.py")
+        endif()
+    endif()
 endif()

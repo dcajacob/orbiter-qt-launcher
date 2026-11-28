@@ -2,6 +2,7 @@
 #include "LaunchpadFrame.h"
 #include "RuntimeLibrary.h"
 #include "AboutDialog.h"
+#include "AddonsPage.h"
 #include "FlightSettings.h"
 #include "ScenarioEditor.h"
 #ifdef Q_OS_LINUX
@@ -312,7 +313,7 @@ Launchpad::Launchpad(const QString &profilePath, const QStringList &locations, b
     header->addWidget(about);
 
     auto *leftLayout = frame.left;
-    auto *runtimeRow = new QHBoxLayout;
+    auto *runtimeRow = frame.runtimeRow;
     auto *runtimeLabel = new QLabel(tr("&Runtime"));
     runtimeBox = new QComboBox;
     runtimeBox->setObjectName("runtimeSelector");
@@ -321,7 +322,7 @@ Launchpad::Launchpad(const QString &profilePath, const QStringList &locations, b
     runtimeLabel->setBuddy(runtimeBox);
     runtimeRow->addWidget(runtimeLabel);
     runtimeRow->addWidget(runtimeBox, 1);
-    leftLayout->addLayout(runtimeRow);
+    runtimeRow->addStretch(2);
     search = new QLineEdit;
     search->setObjectName("scenarioSearch");
     search->setPlaceholderText(tr("Search scenarios"));
@@ -375,9 +376,33 @@ Launchpad::Launchpad(const QString &profilePath, const QStringList &locations, b
     footer->addWidget(copy);
     footer->addWidget(launch);
 
+    addons = new AddonsPage;
+    frame.tabs->addTab(addons, tr("Add-ons"));
+    connect(addons, &AddonsPage::busyChanged, this, [this, setup, tabs = frame.tabs](bool busy) {
+        runtimeBox->setDisabled(busy);
+        setup->setDisabled(busy);
+        tabs->setTabEnabled(0, !busy);
+        showSelection();
+    });
+    connect(addons, &AddonsPage::installed, this, [this] {
+        activateRuntime(); // Reload the installer's updated profile and scenario tree.
+    });
+    connect(addons, &AddonsPage::launchRequested, this, [this, tabs = frame.tabs](const QString &path) {
+        search->clear();
+        refreshScenarios(path);
+        tabs->setCurrentIndex(0);
+        const auto *item = scenarios->currentItem();
+        if (item && item->data(0, ScenarioRole).toString() == path)
+            launchScenario();
+        else
+            status->setText(tr("The Apollo scenario could not be found in this installation."));
+    });
+
     connect(search, &QLineEdit::textChanged, this, &Launchpad::filterScenarios);
     auto *find = new QShortcut(QKeySequence::Find, this);
-    connect(find, &QShortcut::activated, search, [this] {
+    connect(find, &QShortcut::activated, search, [this, tabs = frame.tabs] {
+        if (addons->busy()) return;
+        tabs->setCurrentIndex(0);
         search->setFocus();
         search->selectAll();
     });
@@ -533,6 +558,7 @@ void Launchpad::activateRuntime()
 void Launchpad::useProfile(SimulatorProfile selected)
 {
     profile = std::move(selected);
+    addons->setRuntime(profile);
     launchLog.clear();
     openLog->hide();
     paused->setVisible(profile.native);
@@ -636,7 +662,7 @@ void Launchpad::showSelection()
                               : ScenarioDescription();
     description->showDescription(content, path.isEmpty() ? QString() : tr("No description available."));
     const auto selected = selectedProfile();
-    flightSettings->setEnabled(selected.configured && QFileInfo(selected.config).isFile());
+    flightSettings->setEnabled(!addons->busy() && selected.configured && QFileInfo(selected.config).isFile());
     flightSettings->setToolTip(selected.config != profile.config
         ? tr("Edit flight settings for %1").arg(item->text(0)) : QString());
     launch->setEnabled(!path.isEmpty() && selected.validationError().isEmpty()
@@ -666,7 +692,7 @@ void Launchpad::copyScenario()
 void Launchpad::launchScenario()
 {
     const auto *item = scenarios->currentItem();
-    if (!item || simulator.state() != QProcess::NotRunning)
+    if (!item || addons->busy() || simulator.state() != QProcess::NotRunning)
         return;
     const auto path = item->data(0, ScenarioRole).toString();
     if (!QFileInfo(path).isFile()) {
@@ -692,11 +718,13 @@ void Launchpad::launchScenario()
     QSettings().setValue("simulator/lastScenario", path);
     status->setText(tr("Starting %1…").arg(item->text(0)));
     launch->setEnabled(false);
+    addons->setEnabled(false);
     simulator.start(selected.executable, selected.arguments(path, paused->isChecked()));
 }
 
 void Launchpad::showWindow()
 {
+    addons->setEnabled(true);
     show();
     raise();
     activateWindow();
@@ -705,7 +733,7 @@ void Launchpad::showWindow()
 
 void Launchpad::closeEvent(QCloseEvent *event)
 {
-    if (simulator.state() == QProcess::NotRunning)
+    if (!addons->busy() && simulator.state() == QProcess::NotRunning)
         QWidget::closeEvent(event);
     else
         event->ignore();

@@ -5,6 +5,7 @@
 #include <QProcess>
 #include <QWidget>
 
+class AddonsPage;
 class QCheckBox;
 class QComboBox;
 class QLabel;
@@ -40,6 +41,7 @@ private:
     QStringList runtimeLocations;
     bool projectLauncher;
     QComboBox *runtimeBox;
+    AddonsPage *addons;
     SimulatorProfile profile;
     QProcess simulator;
     QTreeWidget *scenarios;

@@ -3,11 +3,14 @@
 #include <QLabel>
 #include <QPixmap>
 #include <QSplitter>
+#include <QTabWidget>
 #include <QVBoxLayout>
 
 // The scenario browser and the runtime chooser share the same window frame.
 struct LaunchpadFrame {
     QHBoxLayout *header;
+    QHBoxLayout *runtimeRow;
+    QTabWidget *tabs;
     QVBoxLayout *left;
     QVBoxLayout *right;
     QHBoxLayout *footer;
@@ -32,6 +35,15 @@ struct LaunchpadFrame {
         header->addStretch();
         outer->addLayout(header);
 
+        runtimeRow = new QHBoxLayout;
+        outer->addLayout(runtimeRow);
+        tabs = new QTabWidget;
+        tabs->setObjectName("launchpadTabs");
+        outer->addWidget(tabs, 1);
+        auto *scenarioPage = new QWidget;
+        auto *scenarioLayout = new QVBoxLayout(scenarioPage);
+        tabs->addTab(scenarioPage, QWidget::tr("Scenarios"));
+
         auto *splitter = new QSplitter;
         splitter->setChildrenCollapsible(false);
         auto *listPane = new QWidget;
@@ -46,8 +58,8 @@ struct LaunchpadFrame {
         splitter->addWidget(detailPane);
         splitter->setSizes({330, 600});
         splitter->setStretchFactor(1, 1);
-        outer->addWidget(splitter, 1);
+        scenarioLayout->addWidget(splitter, 1);
         footer = new QHBoxLayout;
-        outer->addLayout(footer);
+        scenarioLayout->addLayout(footer);
     }
 };

@@ -16,6 +16,16 @@ orbiter-qt-launcher --search "/path/to/Orbiter" --list
 orbiter-qt-launcher --add-location "/path/to/Orbiter"
 ```
 
+## Add Project Apollo (NASSP) to an existing Orbiter installation
+
+Select your runtime, open **Add-ons**, and choose **Project Apollo (NASSP)**. The NASSP 9 preview supports the matching unified Ubuntu 26.04 x86-64 OpenGL installation. Launchpad shows the destination folder and checks the runtime before installing. You can keep Vulkan or D3D9/DXVK installed alongside it.
+
+1. Put `NASSP-9-linux-x86_64-ubuntu26.04.pyz` in Downloads, or use **Choose package…** to pick it from another folder. Distributors can also place it in the `orbiter/addons` directory under an XDG data directory. This preview package is distributed separately and currently has no public GitHub release.
+2. Click **Install NASSP**. Launchpad uses Python 3.12 or later to verify and install the package, preserving existing files and saves. A mismatch or a conflicting file is reported in the tab.
+3. Click **Launch Apollo 11 — Lunar orbit** to fly immediately, or open **Scenarios** and choose another Apollo save. To use the optional Apollo instruments, enable **ApolloRTCCMFD** and **ProjectApolloMFD** under **Flight settings… → Modules** and click **Save**.
+
+If Apollo is already present, **Verify or repair NASSP** checks the package and restores missing files. The same tab is available in both launchers built from this project.
+
 ## Build and install
 
 Use CMake 3.19 or newer, a C++17 compiler and Qt 6.4 or newer with Widgets. The tests also use Qt Test. On Linux, install a C compiler and the Wayland and X11 development dependencies for GLFW. CMake downloads the pinned GLFW source for joystick support. For an offline build, pass `-DORBITER_GLFW_ARCHIVE=/path/to/glfw.tar.gz` at configure time. Installed Linux profiles can use Python 3 to prepare personal settings and saves.
