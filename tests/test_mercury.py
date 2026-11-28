@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -92,6 +93,31 @@ class MercuryTest(unittest.TestCase):
                 self.assertEqual(scenario.read_bytes(), self.contents[self.scenario])
                 self.assertEqual(save.read_bytes(), b"my own flight")
                 self.assertEqual(earth.read_bytes().count(self.base.encode() + b"\r\n"), 1)
+
+    def test_repair_requests_a_folder_only_for_missing_payload(self):
+        installer.setup(self.root, self.manifest, self.package)
+        def repair(*package):
+            return subprocess.run([sys.executable, "-I", installer.__file__, "bundle", self.root, *package],
+                                  input=json.dumps(self.manifest), text=True, capture_output=True)
+
+        self.assertEqual(repair().returncode, 0)
+        extra = "resources/Scenarios/Another flight.scn"
+        source = self.write(self.package, extra, b"other scenario")
+        self.manifest["files"][extra] = sha(source.read_bytes())
+        self.assertEqual(repair().returncode, installer.PackageFolderRequired.exit_code)
+        self.assertTrue((self.root / self.scenario).is_file())
+        self.assertFalse((self.root / extra).exists())
+        self.assertEqual(repair(self.package).returncode, 0)
+        self.assertEqual((self.root / extra).read_bytes(), source.read_bytes())
+
+        (self.root / extra).unlink()
+        source.unlink()
+        self.assertEqual(repair(self.package).returncode, installer.PackageFolderRequired.exit_code)
+        (self.root / self.scenario).write_bytes(b"custom flight")
+        conflict = repair()
+        self.assertEqual(conflict.returncode, 1)
+        self.assertIn("Existing file differs", conflict.stderr)
+        self.assertEqual((self.root / self.scenario).read_bytes(), b"custom flight")
 
     def test_refuses_incompatible_engine_and_preserves_conflicts(self):
         host = self.write(self.root, "engine/orbiter-production", b"Different engine")

@@ -25,8 +25,9 @@ signals:
 
 private:
     void updateActions();
-    void choosePackage();
+    bool choosePackage();
     void installPackage();
+    void startInstaller();
     QString packageSetting() const;
 
     QProcess installer;
@@ -39,6 +40,7 @@ private:
     QString releaseLayout;
     QString newRuntime;
     bool settingUp = false;
+    bool mayRequestRepairFolder = false;
     QString package;
     QString scenario;
     QLabel *availability;
