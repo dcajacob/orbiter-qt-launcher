@@ -38,6 +38,7 @@ struct StartupBlock {
 bool graphicsClient(const QString &name, const QString &file)
 {
     if (name.compare("OGLClient", Qt::CaseInsensitive) == 0 ||
+        name.compare("VulkanClient", Qt::CaseInsensitive) == 0 ||
         name.compare("D3D9Client", Qt::CaseInsensitive) == 0)
         return true;
 #ifdef Q_OS_WIN

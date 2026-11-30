@@ -11,16 +11,26 @@ import tempfile
 def seed_file(source, destination):
     if not destination.exists():
         # A second launcher must see either the full seed or the user's later edits.
-        with source.open("rb") as original, tempfile.NamedTemporaryFile(dir=destination.parent) as seed:
-            shutil.copyfileobj(original, seed)
-            seed.flush()
+        with source.open("rb") as original, tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as seed:
+            seed_path = Path(seed.name)
             try:
-                os.link(seed.name, destination)
-            except FileExistsError:
-                pass
+                shutil.copyfileobj(original, seed)
+                seed.flush()
+                try:
+                    os.link(seed_path, destination)
+                except FileExistsError:
+                    pass
+                except OSError:
+                    if not destination.exists():
+                        os.replace(seed_path, destination)
+                        seed_path = None
+            finally:
+                if seed_path is not None:
+                    seed_path.unlink(missing_ok=True)
 
 
 def personal_profile(install):
+    install = Path(install).resolve()
     data = Path(os.environ.get("XDG_DATA_HOME", ""))
     if not data.is_absolute():
         data = Path.home() / ".local/share"
@@ -30,7 +40,7 @@ def personal_profile(install):
     profile = json.loads((install / "Launchpad profile.json").read_text(encoding="utf-8"))
     for field in ("executable", "assets", "data", "planets", "modules", "keymap", "help", "xrsoundAssets"):
         if profile.get(field):
-            profile[field] = str(install / profile[field])
+            profile[field] = str((install / profile[field]).resolve())
 
     default = Path(os.path.abspath(install / profile["config"]))
     config = state / "Orbiter.cfg"
@@ -68,8 +78,13 @@ def personal_profile(install):
     profile["saves"] = str(saves)
     destination = state / "Launchpad profile.json"
     with tempfile.NamedTemporaryFile(dir=state, mode="w", encoding="utf-8", delete=False) as output:
-        json.dump(profile, output, indent=2)
-    os.replace(output.name, destination)
+        tmp_path = Path(output.name)
+        try:
+            json.dump(profile, output, indent=2)
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
+    os.replace(tmp_path, destination)
     return destination
 
 

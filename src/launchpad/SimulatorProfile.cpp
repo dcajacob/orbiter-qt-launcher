@@ -60,10 +60,11 @@ SimulatorProfile SimulatorProfile::load(const QString &profilePath)
 
 #ifdef Q_OS_LINUX
     // Use the same per-user configuration and saves as the installed shell launcher.
-    if (QFileInfo(profilePath).fileName() == "Launchpad profile.json" &&
-        QFileInfo(base.filePath("stock-data-receipt.json")).isFile()) {
+    const bool hasReceipt = QFileInfo(base.filePath("stock-data-receipt.json")).isFile();
+    const bool readOnlyConfig = !path("config").isEmpty() && !QFileInfo(path("config")).isWritable();
+    if (QFileInfo(profilePath).fileName() == "Launchpad profile.json" && (hasReceipt || readOnlyConfig)) {
         const QFileInfo user(base.filePath("user"));
-        if (user.ownerId() != getuid() || !user.isWritable() || !QFileInfo(path("config")).isWritable()
+        if (!hasReceipt || user.ownerId() != getuid() || !user.isWritable() || !QFileInfo(path("config")).isWritable()
             || !QFileInfo(path("saves")).isWritable()) {
             QFile helper(":/launchpad/install/launch_linux.py");
             if (!helper.open(QIODevice::ReadOnly))
