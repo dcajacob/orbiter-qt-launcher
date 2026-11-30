@@ -14,6 +14,10 @@ sudo apt install ./orbiter-qt-launcher_0.1.0_amd64.deb
 
 Open **Orbiter Qt Launcher** from your applications menu, or run `orbiter-qt-launcher` in a terminal. Install an Orbiter runtime separately if you do not already have one.
 
+On Linux, **Flight settings → Video → Anti-aliasing** sets the sample count for
+the selected flight configuration. The MSAA-capable runtimes default to 4×.
+Choose Off (1×), 2×, 4× or 8×. The setting takes effect at the next flight.
+
 ## Choose a runtime
 
 1. Use the **Runtime** dropdown to pick **OpenGL**, **Vulkan**, or **D3D9** (D3D9/DXVK on Linux). The dropdown shows one entry per installed renderer. On Windows it can also show **Classic Windows**.

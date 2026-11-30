@@ -61,6 +61,36 @@ private slots:
         QVERIFY(base.launchWithSound());
     }
 
+#ifdef Q_OS_LINUX
+    void sceneAntialiasSetting()
+    {
+        for (const QString renderer : {"opengl", "vulkan", "d3d9"}) {
+            QTemporaryDir dir;
+            SimulatorProfile profile;
+            profile.native = true;
+            profile.graphics = renderer;
+            profile.assets = dir.path();
+            profile.config = dir.filePath("Orbiter.cfg");
+            writeFile(profile.config, "; keep this comment\r\n");
+            for (const auto counts : {std::pair{4, 1}, std::pair{1, 8}, std::pair{8, 2}, std::pair{2, 4}}) {
+                QTimer::singleShot(0, [&] {
+                    auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                    const auto closeOnFailure = qScopeGuard([&] { if (dialog->isVisible()) dialog->reject(); });
+                    auto *field = dialog->findChild<QComboBox *>("SceneAntialias");
+                    QVERIFY(field);
+                    QCOMPARE(field->currentData().toInt(), counts.first);
+                    field->setCurrentIndex(field->findData(counts.second));
+                    dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
+                });
+                showFlightSettings(nullptr, profile);
+                QFile file(profile.config);
+                QVERIFY(file.open(QIODevice::ReadOnly));
+                QCOMPARE(file.readAll(), "SceneAntialias = " + QByteArray::number(counts.second) + "\r\n; keep this comment\r\n");
+            }
+        }
+    }
+#endif
+
     void planetVisualEffects()
     {
         QTemporaryDir dir;
