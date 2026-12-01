@@ -1,5 +1,6 @@
 #include "FlightSettings.h"
 #include "ModulesPage.h"
+#include "PlanetTextures.h"
 #include "SimulatorProfile.h"
 
 #include <QApplication>
@@ -7,18 +8,25 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDirIterator>
 #include <QDoubleSpinBox>
 #include <QFile>
+#include <QFileInfo>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSettings>
 #include <QSpinBox>
+#include <QStandardItemModel>
 #include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 #include <QTreeWidget>
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
 
 namespace {
 void writeFile(const QString &path, const QByteArray &bytes = {})
@@ -474,6 +482,126 @@ private slots:
             QCOMPARE(config.readAll(), expected);
             config.close();
         }
+    }
+
+    void hiResPlanetTexturesSetting()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QDir root(dir.path());
+#ifdef Q_OS_LINUX
+        qputenv("XDG_DATA_HOME", root.filePath("xdg-data").toUtf8());
+#endif
+        QCoreApplication::setOrganizationName("orbiter-launchpad-test");
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, root.filePath("settings"));
+        const auto resetPrefs = qScopeGuard([] {
+            QSettings s;
+            s.remove("simulator/planetTextures/mode");
+            s.remove("simulator/planetTextures/path");
+        });
+
+        const QDir stock(root.filePath("stock"));
+        const QDir hires(root.filePath("hires"));
+        QVERIFY(stock.mkpath("Textures/Earth/Archive"));
+        QVERIFY(stock.mkpath("Textures/Moon/Archive"));
+        QVERIFY(hires.mkpath("Textures/Earth/Archive"));
+        writeFile(stock.filePath("Textures/Earth/Archive/Surf.tree"), "stock-earth-surf");
+        writeFile(stock.filePath("Textures/Earth/Archive/Elev_mod.tree"), "stock-earth-elevmod");
+        writeFile(stock.filePath("Textures/Moon/Archive/Surf.tree"), "stock-moon-surf");
+        writeFile(hires.filePath("Textures/Earth/Archive/Surf.tree"), "hires-earth-surf-data");
+
+        SimulatorProfile profile;
+        profile.native = true;
+        profile.planets = stock.path();
+        profile.config = root.filePath("Orbiter.cfg");
+        const QByteArray originalCfg = "; unchanged config\n";
+        writeFile(profile.config, originalCfg);
+
+        // Missing default directory disables HiRes choice.
+        QTimer::singleShot(0, [&] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            const auto closeOnFailure = qScopeGuard([&] { if (dialog && dialog->isVisible()) dialog->reject(); });
+            auto *combo = dialog->findChild<QComboBox *>("planetTextures");
+            auto *folder = dialog->findChild<QPushButton *>("planetTexturesFolder");
+            auto *info = dialog->findChild<QLabel *>("planetTexturesInfo");
+            QVERIFY(combo && folder && info);
+            auto *model = qobject_cast<QStandardItemModel *>(combo->model());
+            QVERIFY(model && model->item(1) && !model->item(1)->isEnabled());
+            QCOMPARE(combo->currentData().toString(), QString("standard"));
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)->click();
+        });
+        showFlightSettings(nullptr, profile);
+        QVERIFY(!useHiResPlanets());
+
+        // Configured HiRes directory enables HiRes; Cancel does not persist.
+        setHiResPlanetsDir(hires.path());
+        QTimer::singleShot(0, [&] {
+            auto *dialog = QApplication::activeModalWidget();
+            auto *combo = dialog->findChild<QComboBox *>("planetTextures");
+            auto *info = dialog->findChild<QLabel *>("planetTexturesInfo");
+            QVERIFY(combo && info);
+            QVERIFY(info->text().contains("Earth"));
+            combo->setCurrentIndex(1);
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)->click();
+        });
+        showFlightSettings(nullptr, profile);
+        QVERIFY(!useHiResPlanets());
+
+        // Save switches resolvedPlanets() to overlay without modifying Orbiter.cfg.
+        QTimer::singleShot(0, [&] {
+            auto *dialog = QApplication::activeModalWidget();
+            auto *combo = dialog->findChild<QComboBox *>("planetTextures");
+            QVERIFY(combo);
+            combo->setCurrentIndex(1);
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
+        });
+        showFlightSettings(nullptr, profile);
+        QVERIFY(useHiResPlanets());
+        QFile cfgFile(profile.config);
+        QVERIFY(cfgFile.open(QIODevice::ReadOnly));
+        QCOMPARE(cfgFile.readAll(), originalCfg);
+        cfgFile.close();
+
+        QString error;
+        const QString overlay = profile.resolvedPlanets(&error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QVERIFY(overlay != profile.planets);
+        QCOMPARE(profile.arguments("test.scn", false, overlay).value(
+                     profile.arguments("test.scn", false, overlay).indexOf("--planets") + 1),
+                 overlay);
+
+        QFileInfo surfOverlay(overlay + "/Textures/Earth/Archive/Surf.tree");
+        QFileInfo elevModOverlay(overlay + "/Textures/Earth/Archive/Elev_mod.tree");
+        QFileInfo moonOverlay(overlay + "/Textures/Moon/Archive/Surf.tree");
+        QVERIFY(surfOverlay.isFile() && elevModOverlay.isFile() && moonOverlay.isFile());
+
+        QDirIterator symIt(overlay, QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot,
+                           QDirIterator::Subdirectories);
+        while (symIt.hasNext()) {
+            symIt.next();
+            QVERIFY(!symIt.fileInfo().isSymLink());
+        }
+#ifdef Q_OS_UNIX
+        struct stat stSrc{}, stDst{};
+        QCOMPARE(::stat(QFile::encodeName(hires.filePath("Textures/Earth/Archive/Surf.tree")).constData(), &stSrc), 0);
+        QCOMPARE(::lstat(QFile::encodeName(surfOverlay.absoluteFilePath()).constData(), &stDst), 0);
+        QCOMPARE(stSrc.st_dev, stDst.st_dev);
+        QCOMPARE(stSrc.st_ino, stDst.st_ino);
+#endif
+
+        // Switching back to Standard returns original stock planets directory.
+        QTimer::singleShot(0, [&] {
+            auto *dialog = QApplication::activeModalWidget();
+            auto *combo = dialog->findChild<QComboBox *>("planetTextures");
+            QVERIFY(combo);
+            QCOMPARE(combo->currentData().toString(), QString("hires"));
+            combo->setCurrentIndex(0);
+            dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
+        });
+        showFlightSettings(nullptr, profile);
+        QVERIFY(!useHiResPlanets());
+        QCOMPARE(profile.resolvedPlanets(&error), profile.planets);
     }
 };
 

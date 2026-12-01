@@ -1,6 +1,7 @@
 #include "FlightSettings.h"
 #include "ExtraPage.h"
 #include "ModulesPage.h"
+#include "PlanetTextures.h"
 #include "SimulatorProfile.h"
 
 #include <algorithm>
@@ -11,16 +12,23 @@
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QLocale>
 #include <QLockFile>
 #include <QMap>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSettings>
 #include <QSignalBlocker>
+#include <QStandardItemModel>
+#include <QStandardPaths>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -215,6 +223,67 @@ void showFlightSettings(QWidget *parent, const SimulatorProfile &profile)
     // Orbiter.cfg uses levels 1 through SURF_MAX_PATCHLEVEL2 (Config.h).
     auto *detail = addNumber(visualForm, "PlanetMaxPatchLevel", QObject::tr("Maximum planet surface detail"), 21, 1, 21, 0);
     detail->setToolTip(QObject::tr("Highest surface tile level Orbiter may use. Available detail depends on the installed planet textures."));
+    QComboBox *planetTextures = nullptr;
+    QString selectedHiResDir = hiResPlanetsDir();
+    const QString initialHiResDir = selectedHiResDir;
+    const bool initialUseHiRes = useHiResPlanets();
+    if (profile.native) {
+        auto *planetRow = new QWidget;
+        auto *planetLayout = new QHBoxLayout(planetRow);
+        planetLayout->setContentsMargins(0, 0, 0, 0);
+        planetTextures = new QComboBox;
+        planetTextures->setObjectName("planetTextures");
+        planetTextures->addItem(QObject::tr("Standard"), QStringLiteral("standard"));
+        planetTextures->addItem(QObject::tr("High-resolution"), QStringLiteral("hires"));
+        planetTextures->setToolTip(QObject::tr("Use Orbiter's optional HiRes planetary texture archives when available."));
+        auto *choosePlanetFolder = new QPushButton(QObject::tr("Folder…"));
+        choosePlanetFolder->setObjectName("planetTexturesFolder");
+        planetLayout->addWidget(planetTextures, 1);
+        planetLayout->addWidget(choosePlanetFolder);
+        visualForm->addRow(QObject::tr("Planet textures"), planetRow);
+
+        auto *planetTexturesInfo = new QLabel;
+        planetTexturesInfo->setObjectName("planetTexturesInfo");
+        planetTexturesInfo->setWordWrap(true);
+        visualForm->addRow(QString(), planetTexturesInfo);
+
+        const auto refreshPlanetTexturesUi = [&](const QString &dir) {
+            const auto summary = inspectHiResPlanets(dir);
+            const bool available = summary.fileCount > 0;
+            if (auto *model = qobject_cast<QStandardItemModel *>(planetTextures->model())) {
+                if (auto *hiResItem = model->item(1))
+                    hiResItem->setEnabled(available);
+            }
+            if (!available && planetTextures->currentData().toString() == "hires")
+                planetTextures->setCurrentIndex(0);
+            if (available) {
+                const QString sizeText = QLocale::c().formattedDataSize(summary.totalBytes, 1, QLocale::DataSizeSIFormat);
+                planetTexturesInfo->setText(QObject::tr("%1 (%2) — %3")
+                    .arg(summary.bodies.join(", "), sizeText, QDir::toNativeSeparators(dir)));
+            } else {
+                planetTexturesInfo->setText(QObject::tr("No high-resolution archives found in %1")
+                    .arg(QDir::toNativeSeparators(dir)));
+            }
+        };
+        refreshPlanetTexturesUi(selectedHiResDir);
+        if (initialUseHiRes && planetTextures->count() > 1) {
+            auto *model = qobject_cast<QStandardItemModel *>(planetTextures->model());
+            if (!model || !model->item(1) || model->item(1)->isEnabled())
+                planetTextures->setCurrentIndex(1);
+        }
+        QObject::connect(choosePlanetFolder, &QPushButton::clicked, &dialog, [&, refreshPlanetTexturesUi] {
+            const QString start = QFileInfo(selectedHiResDir).isDir() ? selectedHiResDir
+                : QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+            const QString picked = QFileDialog::getExistingDirectory(
+                &dialog, QObject::tr("Choose high-resolution planet textures folder"), start);
+            if (picked.isEmpty())
+                return;
+            selectedHiResDir = QDir::cleanPath(picked);
+            refreshPlanetTexturesUi(selectedHiResDir);
+            if (inspectHiResPlanets(selectedHiResDir).fileCount > 0)
+                planetTextures->setCurrentIndex(1);
+        });
+    }
     QComboBox *aspectRatio = nullptr;
     QComboBox *sceneSamples = nullptr;
     QCheckBox *fullscreen = nullptr, *vsync = nullptr;
@@ -309,10 +378,22 @@ void showFlightSettings(QWidget *parent, const SimulatorProfile &profile)
         }
         const auto error = saveChanges(path, original, before, after, *modules, profile,
                                       aspectRatio && aspectRatio->currentData().isValid());
-        if (error.isEmpty())
+        if (error.isEmpty()) {
+            if (planetTextures) {
+                const bool chosenHiRes = planetTextures->currentData().toString() == "hires";
+                const QString cleanSelected = QDir::cleanPath(selectedHiResDir);
+                const QString cleanInitial = QDir::cleanPath(initialHiResDir);
+                if (chosenHiRes != initialUseHiRes)
+                    setUseHiResPlanets(chosenHiRes);
+                if (cleanSelected != cleanInitial)
+                    setHiResPlanetsDir(cleanSelected);
+                if (chosenHiRes != initialUseHiRes || cleanSelected != cleanInitial)
+                    QSettings().sync();
+            }
             dialog.accept();
-        else
+        } else {
             QMessageBox::warning(&dialog, dialog.windowTitle(), error);
+        }
     });
     dialog.exec();
 }

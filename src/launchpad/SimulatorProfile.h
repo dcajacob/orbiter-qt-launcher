@@ -30,9 +30,10 @@ struct SimulatorProfile {
     static SimulatorProfile fromWindowsExecutable(const QString &path);
     SimulatorProfile forScenario(const QString &path) const;
     QString validationError() const;
+    QString resolvedPlanets(QString *error = nullptr) const;
     bool launchWithSound() const;
     QString setLaunchWithSound(bool enabled) const;
-    QStringList arguments(const QString &scenario, bool startPaused) const;
+    QStringList arguments(const QString &scenario, bool startPaused, const QString &planetsOverride = {}) const;
 private:
     QString sharedSoundConfig;
 };

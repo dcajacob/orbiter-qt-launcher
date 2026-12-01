@@ -19,6 +19,7 @@ add_library(launchpad STATIC
     src/launchpad/FlightSettings.cpp
     src/launchpad/Launchpad.cpp
     src/launchpad/ModulesPage.cpp
+    src/launchpad/PlanetTextures.cpp
     src/launchpad/ScenarioEditor.cpp
     src/launchpad/SimulatorProfile.cpp)
 set_target_properties(launchpad PROPERTIES AUTOMOC ON)

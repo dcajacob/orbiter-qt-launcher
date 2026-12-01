@@ -729,6 +729,12 @@ void Launchpad::launchScenario()
         status->setText(tr("Could not create the saves folder: %1").arg(profile.saveRoot));
         return;
     }
+    QString planetError;
+    const QString planetsDir = selected.resolvedPlanets(&planetError);
+    if (!planetError.isEmpty()) {
+        status->setText(planetError);
+        return;
+    }
     launchLog = QDir(profile.workingDirectory).filePath(profile.native ? "orbiter-session.log" : "Orbiter.log");
     openLog->hide();
     simulator.setWorkingDirectory(profile.workingDirectory);
@@ -739,7 +745,7 @@ void Launchpad::launchScenario()
     status->setText(tr("Starting %1…").arg(item->text(0)));
     launch->setEnabled(false);
     addons->setEnabled(false);
-    simulator.start(selected.executable, selected.arguments(path, paused->isChecked()));
+    simulator.start(selected.executable, selected.arguments(path, paused->isChecked(), planetsDir));
 }
 
 void Launchpad::showWindow()

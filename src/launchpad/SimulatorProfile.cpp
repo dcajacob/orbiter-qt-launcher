@@ -1,4 +1,5 @@
 #include "SimulatorProfile.h"
+#include "PlanetTextures.h"
 #ifdef Q_OS_MACOS
 #include "InstalledUserProfile.h"
 #elif defined(Q_OS_WIN)
@@ -178,6 +179,13 @@ QString SimulatorProfile::setLaunchWithSound(bool enabled) const
     return settings.status() == QSettings::NoError ? QString() : QObject::tr("Could not save the XRSound preference.");
 }
 
+QString SimulatorProfile::resolvedPlanets(QString *error) const
+{
+    if (!native || planets.isEmpty() || !useHiResPlanets())
+        return planets;
+    return prepareHiResPlanetOverlay(planets, hiResPlanetsDir(), error);
+}
+
 QString SimulatorProfile::validationError() const
 {
     if (!setupError.isEmpty()) return setupError;
@@ -206,7 +214,7 @@ QString SimulatorProfile::validationError() const
     return {};
 }
 
-QStringList SimulatorProfile::arguments(const QString &scenario, bool startPaused) const
+QStringList SimulatorProfile::arguments(const QString &scenario, bool startPaused, const QString &planetsOverride) const
 {
     if (!native) {
         QString name = QDir(scenarioRoot).relativeFilePath(scenario);
@@ -214,7 +222,8 @@ QStringList SimulatorProfile::arguments(const QString &scenario, bool startPause
         return {"--scenariox=" + QDir::toNativeSeparators(name)};
     }
 
-    QStringList result{"--assets", assets, "--data", data, "--modules", modules, "--planets", planets,
+    const QString effectivePlanets = planetsOverride.isEmpty() ? planets : planetsOverride;
+    QStringList result{"--assets", assets, "--data", data, "--modules", modules, "--planets", effectivePlanets,
                        "--config", config, "--scenario", scenario,
                        "--save", QDir(saveRoot).filePath("Quicksave.scn")};
     if (!graphics.isEmpty())
