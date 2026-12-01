@@ -12,6 +12,10 @@
 #include <algorithm>
 
 namespace {
+constexpr const char *profileFileNames[] = {
+    "Launchpad profile.json", "linux-profile.json", "vulkan.json", "d3d9.json", "orbiter-profile.json"
+};
+
 bool isCheckout(const QDir &dir)
 {
     return dir.exists("Src/Orbiter") && dir.exists("Orbitersdk");
@@ -97,8 +101,7 @@ QVector<OrbiterRuntime> findOrbiterRuntimes(const QStringList &locations)
         }
     };
     const auto inspect = [&](const QDir &dir) {
-        for (const auto &file : {"Launchpad profile.json", "linux-profile.json", "vulkan.json",
-                                 "d3d9.json", "orbiter-profile.json"})
+        for (const auto *file : profileFileNames)
             collect(dir.filePath(file));
 #ifdef Q_OS_WIN
         collect(dir.filePath("runtime/Orbiter.exe"));
@@ -130,6 +133,24 @@ QVector<OrbiterRuntime> findOrbiterRuntimes(const QStringList &locations)
         return order.indexOf(a.name) < order.indexOf(b.name);
     });
     return found;
+}
+
+QStringList colocatedRuntimeLocations()
+{
+    const QString appPath = QCoreApplication::applicationDirPath();
+    if (appPath.isEmpty())
+        return {};
+    const QDir appDir(appPath);
+    QStringList locations;
+    const QString profiles = appDir.filePath("profiles");
+    if (QFileInfo(profiles).isDir())
+        locations << profiles;
+    for (const auto *name : profileFileNames) {
+        const QString file = appDir.filePath(name);
+        if (QFileInfo(file).isFile())
+            locations << file;
+    }
+    return locations;
 }
 
 QStringList standardRuntimeLocations()

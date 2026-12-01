@@ -17,7 +17,8 @@ class QTreeWidgetItem;
 
 class Launchpad : public QWidget {
 public:
-    Launchpad(const QString &profilePath, const QStringList &locations, bool project = false);
+    Launchpad(const QString &profilePath, const QStringList &locations, bool project = false,
+              const QStringList &fallbackLocations = {});
     void openJoystickSetup();
     void openAbout();
 
@@ -39,6 +40,7 @@ private:
     void showWindow();
 
     QStringList runtimeLocations;
+    QStringList fallbackLocations;
     bool projectLauncher;
     QComboBox *runtimeBox;
     AddonsPage *addons;

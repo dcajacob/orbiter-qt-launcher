@@ -34,7 +34,8 @@ int main(int argc, char **argv)
     parser.addOption({"add-location", "Remember a runtime location for future searches. May be repeated.", "path"});
     parser.process(*app);
 
-    QStringList locations = parser.values("search") + standardRuntimeLocations();
+    const QStringList searchLocations = parser.values("search") + colocatedRuntimeLocations();
+    const QStringList fallbackLocations = standardRuntimeLocations();
     const auto additions = parser.values("add-location");
     for (const auto &path : additions) {
         if (findOrbiterRuntimes({path}).isEmpty()) {
@@ -46,7 +47,8 @@ int main(int argc, char **argv)
         rememberLocation(path);
     if (parser.isSet("list")) {
         QTextStream out(stdout);
-        for (const auto &runtime : findOrbiterRuntimes(QStringList{lastProjectRuntime()} + additions + locations + registeredLocations()))
+        for (const auto &runtime : findOrbiterRuntimes(
+                 additions + searchLocations + registeredLocations() + fallbackLocations + QStringList{lastProjectRuntime()}))
             out << runtime.name << '\t' << QDir::toNativeSeparators(runtime.path) << Qt::endl;
     }
     if (cli)
@@ -54,7 +56,7 @@ int main(int argc, char **argv)
 
     applyLaunchpadAppearance(*static_cast<QApplication *>(app.get()));
     QApplication::setWindowIcon(QIcon(":/launchpad/Icon64.bmp"));
-    Launchpad window({}, locations, true);
+    Launchpad window({}, searchLocations, true, fallbackLocations);
     window.show();
     return app->exec();
 }

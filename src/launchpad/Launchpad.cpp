@@ -227,8 +227,9 @@ bool filterItem(QTreeWidgetItem *item, const QString &query, bool ancestorMatche
 }
 }
 
-Launchpad::Launchpad(const QString &profilePath, const QStringList &locations, bool project)
-    : runtimeLocations(locations), projectLauncher(project)
+Launchpad::Launchpad(const QString &profilePath, const QStringList &locations, bool project,
+                     const QStringList &fallback)
+    : runtimeLocations(locations), fallbackLocations(fallback), projectLauncher(project)
 {
     setWindowTitle(tr("Orbiter Launchpad"));
     LaunchpadFrame frame(this);
@@ -294,6 +295,11 @@ Launchpad::Launchpad(const QString &profilePath, const QStringList &locations, b
             return;
         }
         rememberLocation(dir);
+        const QString canonical = QFileInfo(dir).canonicalFilePath();
+        if (!canonical.isEmpty()) {
+            runtimeLocations.removeAll(canonical);
+            runtimeLocations.prepend(canonical);
+        }
         refreshRuntimes(found.first().path);
     });
     setupMenu->addAction(tr("Manage search locations…"), this, &Launchpad::manageLocations);
@@ -494,8 +500,10 @@ void Launchpad::manageLocations()
     connect(paths, &QTreeWidget::currentItemChanged, remove, [remove](QTreeWidgetItem *item) {
         remove->setEnabled(item != nullptr);
     });
-    connect(remove, &QPushButton::clicked, &dialog, [paths] {
-        forgetLocation(paths->currentItem()->text(0));
+    connect(remove, &QPushButton::clicked, &dialog, [this, paths] {
+        const QString removed = paths->currentItem()->text(0);
+        forgetLocation(removed);
+        runtimeLocations.removeAll(removed);
         delete paths->currentItem();
     });
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
@@ -508,9 +516,15 @@ void Launchpad::manageLocations()
 
 void Launchpad::refreshRuntimes(const QString &preferred, bool explicitProfile)
 {
-    auto runtimes = findOrbiterRuntimes(QStringList{preferred} + runtimeLocations + registeredLocations());
+    QStringList searchOrder;
+    if (explicitProfile && !preferred.isEmpty())
+        searchOrder << preferred;
+    searchOrder << runtimeLocations << registeredLocations() << fallbackLocations;
+    if (!explicitProfile && !preferred.isEmpty())
+        searchOrder << preferred;
+    auto runtimes = findOrbiterRuntimes(searchOrder);
     const auto requested = runtimeAt(preferred, explicitProfile);
-    if (requested) {
+    if (explicitProfile && requested) {
         auto it = std::find_if(runtimes.begin(), runtimes.end(), [&](const auto &runtime) {
             return runtime.name == requested->name;
         });
@@ -526,7 +540,9 @@ void Launchpad::refreshRuntimes(const QString &preferred, bool explicitProfile)
             runtimeBox->addItem(runtime.name, runtime.path);
             runtimeBox->setItemData(runtimeBox->count() - 1, QDir::toNativeSeparators(runtime.path), Qt::ToolTipRole);
         }
-        const int index = requested ? runtimeBox->findData(requested->path) : -1;
+        int index = requested ? runtimeBox->findData(requested->path) : -1;
+        if (index < 0 && !explicitProfile && requested)
+            index = runtimeBox->findText(requested->name);
         runtimeBox->setCurrentIndex(index >= 0 || explicitProfile || runtimes.isEmpty() ? index : 0);
     }
     activateRuntime();

@@ -22,7 +22,7 @@ int main(int argc, char **argv)
     parser.addOption({"joystick-setup", "Open the Linux joystick setup dialog."});
 #endif
     parser.process(app);
-    Launchpad window(parser.value("profile"), standardRuntimeLocations());
+    Launchpad window(parser.value("profile"), colocatedRuntimeLocations(), false, standardRuntimeLocations());
     window.setAttribute(Qt::WA_StyledBackground);
     window.show();
     if (parser.isSet("about"))

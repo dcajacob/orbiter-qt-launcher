@@ -12,6 +12,7 @@ struct OrbiterRuntime {
 
 std::optional<OrbiterRuntime> runtimeAt(const QString &path, bool explicitProfile = false);
 QVector<OrbiterRuntime> findOrbiterRuntimes(const QStringList &locations);
+QStringList colocatedRuntimeLocations();
 QStringList standardRuntimeLocations();
 QStringList registeredLocations();
 void rememberLocation(const QString &location);

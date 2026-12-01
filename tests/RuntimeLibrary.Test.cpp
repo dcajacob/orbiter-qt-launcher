@@ -26,6 +26,7 @@ class LibraryTest : public QObject {
 private slots:
     void bundledResources();
     void selectRuntimeAndLaunchScenario();
+    void searchPrecedence();
 #ifdef Q_OS_LINUX
     void installedUserState();
 #endif
@@ -241,6 +242,106 @@ void LibraryTest::installedUserState()
     QCOMPARE(input.readAll(), "personal");
 }
 #endif
+
+void LibraryTest::searchPrecedence()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QDir root(temp.path());
+#ifdef Q_OS_LINUX
+    qputenv("XDG_DATA_HOME", root.filePath("personal").toUtf8());
+#endif
+    const auto clearSettings = [] {
+        QSettings library(QSettings::defaultFormat(), QSettings::UserScope,
+                          QCoreApplication::organizationName(), "Orbiter Project Launcher");
+        library.remove("library/locations");
+        library.remove("library/selected");
+        QSettings("OrbiterLauncherTest", "Orbiter Launchpad").remove("simulator/profile");
+    };
+    clearSettings();
+    struct Cleanup {
+        decltype(clearSettings) fn;
+        ~Cleanup() { fn(); }
+    } cleanup{clearSettings};
+
+    const auto createRuntimeSet = [&](const QString &label) -> QStringList {
+        const QDir dir(root.filePath(label));
+        const bool ok = dir.mkpath("assets/Scenarios");
+        Q_ASSERT(ok);
+        QString engine = "orbiter-production";
+#ifdef Q_OS_WIN
+        engine += ".exe";
+#endif
+        const bool copied = QFile::copy(QCoreApplication::applicationFilePath(), dir.filePath(engine));
+        Q_ASSERT(copied);
+        const bool wroteCfg = writeFile(dir.filePath("Orbiter.cfg"), {});
+        const bool wroteScn = writeFile(dir.filePath("assets/Scenarios/Test.scn"), "BEGIN_DESC\nTest\nEND_DESC\n");
+        Q_ASSERT(wroteCfg && wroteScn);
+
+        QStringList result;
+        const QList<QPair<QString, QString>> defs{
+            {"opengl", "linux-profile.json"},
+            {"vulkan", "vulkan.json"},
+            {"d3d9", "d3d9.json"},
+        };
+        for (const auto &[graphics, file] : defs) {
+            QJsonObject json{{"mode", "native"}, {"graphics", graphics}, {"assets", "assets"},
+                             {"modules", "."}, {"planets", "."}, {"data", "."},
+                             {"executable", engine}, {"config", "Orbiter.cfg"}, {"saves", "user/saves"}};
+            const QString profilePath = dir.filePath(file);
+            const bool wroteJson = writeFile(profilePath, QJsonDocument(json).toJson());
+            Q_ASSERT(wroteJson);
+            result << QFileInfo(profilePath).canonicalFilePath();
+        }
+        return result;
+    };
+
+    const QStringList oldProfiles = createRuntimeSet("old");
+    const QStringList registeredProfiles = createRuntimeSet("registered");
+    const QStringList searchProfiles = createRuntimeSet("search");
+    const QString oldDir = root.filePath("old");
+    const QString registeredDir = root.filePath("registered");
+    const QString searchDir = root.filePath("search");
+    const QString oldOpenGL = oldProfiles.at(0);
+
+    QSettings("OrbiterLauncherTest", "Orbiter Launchpad").setValue("simulator/profile", oldOpenGL);
+    rememberProjectRuntime(oldOpenGL);
+    rememberLocation(registeredDir);
+
+    {
+        Launchpad win({}, {}, true, {oldDir});
+        auto *box = win.findChild<QComboBox *>("runtimeSelector");
+        QVERIFY(box);
+        QCOMPARE(box->count(), 3);
+        for (int i = 0; i < 3; ++i)
+            QCOMPARE(box->itemData(i).toString(), registeredProfiles.at(i));
+        QCOMPARE(box->currentText(), QString("OpenGL"));
+        QCOMPARE(box->currentData().toString(), registeredProfiles.at(0));
+    }
+
+    rememberProjectRuntime(oldProfiles.at(2));
+    {
+        Launchpad searchWin({}, {searchDir}, true, {oldDir});
+        auto *box = searchWin.findChild<QComboBox *>("runtimeSelector");
+        QVERIFY(box);
+        QCOMPARE(box->count(), 3);
+        for (int i = 0; i < 3; ++i)
+            QCOMPARE(box->itemData(i).toString(), searchProfiles.at(i));
+        QCOMPARE(box->currentText(), QString("D3D9"));
+        QCOMPARE(box->currentData().toString(), searchProfiles.at(2));
+    }
+
+    {
+        Launchpad explicitWin(oldOpenGL, {searchDir}, false, {oldDir});
+        auto *box = explicitWin.findChild<QComboBox *>("runtimeSelector");
+        QVERIFY(box);
+        QCOMPARE(box->count(), 3);
+        QCOMPARE(box->currentText(), QString("OpenGL"));
+        QCOMPARE(box->currentData().toString(), oldOpenGL);
+        QCOMPARE(box->itemData(1).toString(), searchProfiles.at(1));
+        QCOMPARE(box->itemData(2).toString(), searchProfiles.at(2));
+    }
+}
 
 int main(int argc, char **argv)
 {
