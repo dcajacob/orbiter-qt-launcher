@@ -114,12 +114,16 @@ private slots:
                 auto *clouds = dialog->findChild<QCheckBox *>("EnableClouds");
                 auto *shadows = dialog->findChild<QCheckBox *>("EnableCloudShadows");
                 auto *lights = dialog->findChild<QCheckBox *>("EnableNightlights");
+                auto *water = dialog->findChild<QCheckBox *>("EnableWaterReflection");
+                auto *specular = dialog->findChild<QCheckBox *>("EnableSpecularReflection");
                 auto *detail = dialog->findChild<QDoubleSpinBox *>("PlanetMaxPatchLevel");
-                QVERIFY(clouds && shadows && lights && detail);
+                QVERIFY(clouds && shadows && lights && water && specular && detail);
                 QCOMPARE(clouds->isChecked(), pass < 2);
                 QCOMPARE(shadows->isEnabled(), clouds->isChecked());
                 QCOMPARE(shadows->isChecked(), pass == 2);
                 QCOMPARE(lights->isChecked(), pass < 2);
+                QCOMPARE(water->isChecked(), pass < 2);
+                QCOMPARE(specular->isChecked(), pass < 2);
                 QCOMPARE(detail->minimum(), 1.0);
                 QCOMPARE(detail->maximum(), 21.0);
                 QCOMPARE(detail->value(), pass < 2 ? 21.0 : 1.0);
@@ -128,6 +132,8 @@ private slots:
                     clouds->click();
                     QVERIFY(!shadows->isEnabled() && shadows->isChecked());
                     lights->click();
+                    water->click();
+                    specular->click();
                     detail->setValue(1);
                 } else {
                     clouds->click();
@@ -143,6 +149,8 @@ private slots:
             else {
                 QVERIFY(bytes.contains("EnableClouds = FALSE\r\n"));
                 QVERIFY(bytes.contains("EnableCloudShadows = TRUE\r\n"));
+                QVERIFY(bytes.contains("EnableWaterReflection = FALSE\r\n"));
+                QVERIFY(bytes.contains("EnableSpecularReflection = FALSE\r\n"));
                 QVERIFY(bytes.contains("PlanetMaxPatchLevel = 1\r\n"));
                 QVERIFY(bytes.endsWith("; preserved\r\nEnableNightlights = FALSE ; cities\r\n"));
             }

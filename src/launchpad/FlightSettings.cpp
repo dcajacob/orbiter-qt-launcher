@@ -220,6 +220,8 @@ void showFlightSettings(QWidget *parent, const SimulatorProfile &profile)
     shadows->setEnabled(clouds->isChecked());
     QObject::connect(clouds, &QCheckBox::toggled, shadows, &QWidget::setEnabled);
     addVisualFlag("EnableNightlights", QObject::tr("Planet night lights"), true);
+    addVisualFlag("EnableWaterReflection", QObject::tr("Water reflections"), true);
+    addVisualFlag("EnableSpecularReflection", QObject::tr("Specular reflections"), true);
     // Orbiter.cfg uses levels 1 through SURF_MAX_PATCHLEVEL2 (Config.h).
     auto *detail = addNumber(visualForm, "PlanetMaxPatchLevel", QObject::tr("Maximum planet surface detail"), 21, 1, 21, 0);
     detail->setToolTip(QObject::tr("Highest surface tile level Orbiter may use. Available detail depends on the installed planet textures."));
